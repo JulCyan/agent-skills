@@ -1,0 +1,8 @@
+序号,source图片名,target图片文件名,en,de,jp,fr,备注
+1,rectangle.svg,,Blue rectangle on a white background,,,,普通上传：提供同名图片；target 留空；本次只处理 en
+2,circle-old.svg,circle.svg,Orange circle on a white background,,,,上传并改名：素材包提供新文件名 circle.svg；本次只处理 en；页面引用另处理
+3,rectangle.svg,,Updated blue rectangle on a white background,,,,同名替换：提供新版同名图片；target 留空；填写需要更新的 ALT
+4,rectangle.svg,,Updated description of a blue rectangle,,,,仅默认 ALT：本例主语言 en；只填 en；不提供素材；需匹配的既有 evidence
+5,rectangle.svg,,,,,Rectangle bleu sur fond blanc,仅补翻译：本例主语言 en；en 留空；只处理 fr；不提供素材；需匹配的既有 evidence
+6,circle-old.svg,circle.svg,Orange circle on a white background,Orangefarbener Kreis auf weißem Hintergrund,白い背景にオレンジ色の円,Cercle orange sur fond blanc,"全量更新：图片、文件名和本次需要的 ALT 一起处理；提供 circle.svg；本例主语言 en；locales=en,de,jp,fr；页面引用另处理"
+7,rectangle.svg,,,,,,仅图片：提供图片；语言列留空；locales=none；不更新 ALT 或翻译

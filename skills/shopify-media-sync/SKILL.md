@@ -7,6 +7,18 @@ description: Use when an agent must plan, preview, execute, supervise, inspect, 
 
 使用 Skill 目录内的 `scripts/shopify-media-sync.sh` 运行命令。首次运行或出现 `NEEDS_SETUP` 时读取 [dependency-contract.md](references/dependency-contract.md)；设置 store、API 版本或鉴权时读取 [config-contract.md](references/config-contract.md)；判断终态或恢复动作时读取 [result-contract.md](references/result-contract.md)。
 
+## 先准备输入
+
+此 Skill 将已准备好的图片、ALT 和多语言 ALT 同步到 Shopify Files。内容提供者先交付表格、素材和执行范围；执行器不生成图片或翻译文案。
+
+首次准备材料或检查交付是否齐全时，读取 [输入与交付指南](references/input-guide.md)。可直接复制：
+
+- [CSV 模板（含七种场景示例）](assets/media-template.csv)：一个表、一行一种填法；正式使用时删除示例行，填写本次实际数据。
+- [配套图片目录](assets/example-images/)：两张合成素材，仅供本地练习。
+- [执行需求模板](assets/request-template.md)：说明本次操作、店铺、语言和验收范围，供人和 Agent 阅读。
+
+先确认输入位置、资源来源、目标 stores、主语言与语言范围；表格只保留本批次行。缺少材料时按指南指出具体缺项并提供模板，不从文件夹、店铺名称或旧会话猜测。无素材的纯 ALT 更新需要明确的既有 evidence 路径；文件改名时素材必须与 target 文件名一致。模板填写不代表真实写入授权，继续按下述 plan / preview / execute 流程处理。
+
 ## 安全边界
 
 - `plan` 只生成本地固定计划，不写 Shopify。
@@ -41,7 +53,7 @@ description: Use when an agent must plan, preview, execute, supervise, inspect, 
 
 ## 标准流程
 
-1. 用本地输入生成 plan：
+1. 用本地输入生成 plan。以下以含素材的上传为例；仅 ALT／翻译按输入指南提供 `--state`，不传资源来源参数：
 
 ```bash
 <skill-dir>/scripts/shopify-media-sync.sh plan --input media.csv --source-root ./images --stores store-us --out-dir .runtime/media-sync/store-us/run-id

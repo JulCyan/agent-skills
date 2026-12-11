@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import {
   access,
   copyFile,
+  cp,
   mkdir,
   mkdtemp,
   readFile,
@@ -167,7 +168,10 @@ test(
     assert.equal(report.command, 'doctor');
     assert.equal(report.capabilities.local_input.available, true);
 
-    await mkdir(path.join(caller, 'images'));
+    const mediaSkill = path.resolve(path.dirname(wrapper), '..');
+    await cp(path.join(mediaSkill, 'assets', 'example-images'), path.join(caller, 'images'), {
+      recursive: true,
+    });
     await writeFile(
       path.join(caller, 'stores.config.json'),
       `${JSON.stringify({
@@ -182,14 +186,9 @@ test(
         ],
       })}\n`,
     );
-    await writeFile(
-      path.join(caller, 'media.csv'),
-      '序号,source图片名,target图片文件名,en\n1,asset.svg,asset.svg,Synthetic alt\n',
-    );
-    await writeFile(
-      path.join(caller, 'images', 'asset.svg'),
-      '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"></svg>\n',
-    );
+    const template = await readFile(path.join(mediaSkill, 'assets', 'media-template.csv'), 'utf8');
+    // Follow the guide: retain the header and the first two upload examples.
+    await writeFile(path.join(caller, 'media.csv'), template.split('\n').slice(0, 3).join('\n') + '\n');
 
     await execFileAsync(
       wrapper,
@@ -206,6 +205,21 @@ test(
       ],
       { cwd: caller, env: runtimeEnvironment, maxBuffer: 1024 * 1024 },
     );
+    const mediaPlan = JSON.parse(await readFile(path.join(caller, 'run', 'plan.json'), 'utf8'));
+    assert.equal(mediaPlan.summary.errors, 0);
+    assert.equal(mediaPlan.summary.rows, 2);
+    assert.equal(mediaPlan.changes[0].target_filename, 'rectangle.svg');
+    assert.equal(mediaPlan.changes[0].alt, 'Blue rectangle on a white background');
+    assert.equal(mediaPlan.changes[1].source_filename, 'circle-old.svg');
+    assert.equal(mediaPlan.changes[1].target_filename, 'circle.svg');
+    assert.equal(mediaPlan.changes[1].resource.filename, 'circle.svg');
+    assert.ok(mediaPlan.changes[1].actions.includes('file_upload_new_filename'));
+    assert.equal(mediaPlan.changes[1].translations, undefined);
+    await execFileAsync(wrapper, ['apply', '--plan', 'run/plan.json', '--format', 'json'], {
+      cwd: caller,
+      env: runtimeEnvironment,
+      maxBuffer: 1024 * 1024,
+    });
     const { stdout: inspectOutput } = await execFileAsync(
       wrapper,
       ['inspect', '--plan', 'run/plan.json', '--format', 'json'],
