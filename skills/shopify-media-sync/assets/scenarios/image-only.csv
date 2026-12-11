@@ -1,0 +1,2 @@
+序号,source图片名,target图片文件名,en,de,jp,fr,备注
+9,image-only.svg,,,,,,仅图片：提供 image-only.svg；语言列全空；locales=none；不更新已有 ALT 或翻译

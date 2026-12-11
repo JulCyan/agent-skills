@@ -14,7 +14,8 @@ description: Use when an agent must plan, preview, execute, supervise, inspect, 
 首次准备材料或检查交付是否齐全时，读取 [输入与交付指南](references/input-guide.md)。可直接复制：
 
 - [空白 CSV 模板](assets/media-template.csv)：正式填写，一行一张图片。
-- [完整示例 CSV](assets/media-example.csv) 与 [配套图片目录](assets/example-images/)：合成素材，仅供本地练习。
+- [全场景 CSV 总览](assets/media-example.csv)：七类场景、九行填写示范，按场景取用，不整表执行。
+- [独立场景 CSV](assets/scenarios/) 与 [配套图片目录](assets/example-images/)：按指南选择所需文件；纯 ALT 示例不提供图片，需既有 evidence。
 - [执行需求模板](assets/request-template.md)：说明本次操作、店铺、语言和验收范围，供人和 Agent 阅读。
 
 先确认输入位置、资源来源、目标 stores、主语言与语言范围；表格只保留本批次行。缺少材料时按指南指出具体缺项并提供模板，不从文件夹、店铺名称或旧会话猜测。无素材的纯 ALT 更新需要明确的既有 evidence 路径；文件改名时素材必须与 target 文件名一致。模板填写不代表真实写入授权，继续按下述 plan / preview / execute 流程处理。
@@ -53,7 +54,7 @@ description: Use when an agent must plan, preview, execute, supervise, inspect, 
 
 ## 标准流程
 
-1. 用本地输入生成 plan：
+1. 按所选场景生成 plan。以下以含素材的上传为例；纯 ALT／翻译使用指南中的 `--state` 入口，不传资源来源参数：
 
 ```bash
 <skill-dir>/scripts/shopify-media-sync.sh plan --input media.csv --source-root ./images --stores store-us --out-dir .runtime/media-sync/store-us/run-id
