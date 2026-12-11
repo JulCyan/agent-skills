@@ -1,0 +1,3 @@
+序号,source图片名,target图片文件名,en,de,jp,fr,备注
+1,rectangle.svg,,Blue rectangle on a white background,Blaues Rechteck auf weißem Hintergrund,白い背景に青い長方形,Rectangle bleu sur fond blanc,合成示例：沿用文件名
+2,circle-old.svg,circle.svg,Orange circle on a white background,Orangefarbener Kreis auf weißem Hintergrund,白い背景にオレンジ色の円,Cercle orange sur fond blanc,合成示例：新文件名；素材包提供 circle.svg
