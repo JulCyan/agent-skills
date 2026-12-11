@@ -1,86 +1,82 @@
 # 任务与验收
 
-唯一任务状态源。当前为设计交付；未勾选项属于后续实现，不因规格文件齐全而视为完成。
-第一版必须同时通过 metafields 与 metaobjects 验收。
+唯一任务状态源。第一版同时交付 metafields 与 metaobjects。
+本次授权覆盖开发、本地测试验收、任务分支 push、GitHub 临时安装与 Draft PR；
+不含真实 Shopify 数据访问/写入、主线 merge、Release 或真实消费项目 rollout。
 
-## 0. 设计阶段
+## 0. 设计
 
-- [x] 对照旧工具的 plan/apply/readback、平台筛选和 compareDigest 行为。
-- [x] 确定第一版同时覆盖两类数据，明确 definitions 的只读范围。
-- [x] 核对 2026-10 API 的批次上限、CAS、元对象部分更新与可见性差异。
-- [x] 编写 proposal、design、可测试 requirements 和实施任务。
-- [x] 完成设计交叉检查、OpenSpec strict、公开扫描和 diff 验证并记录结果。
+- [x] 对照旧工具的 plan/apply/readback、平台选择、CAS，完成第一版范围与合同。
+- [x] 核对固定 2026-10 的 definitions、metaobject fields patch 与非 CAS 边界。
+- [x] proposal/design/specs/tasks 与实现细化保持一致。
 
-## 1. 安装单元与输入模型
+## 1. 安装单元与输入
 
-- [ ] RED：增加第四个 Skill 的 discovery/copy-install/外部 cwd 断言，确认缺失实现时失败。
-- [ ] 建立自包含 wrapper、Go module、help/doctor、JSON result envelope；验证缺 Go/setup、
-  argv/exit 透传、外部 cwd 与无凭据文件访问。
-- [ ] 实现严格 stores/input schema、精确数值 codec 和类型能力表；先测未知字段、重复 key、
-  精度、null/空值、重复目标、路径基准、显式 stores/all 冻结，再实现并验证 GREEN。
+- [x] 先运行第四个 Skill discovery/copy-install 断言，观察 Skill 缺失导致 RED。
+- [x] 自包含 wrapper、Go module、help/doctor、结构化结果与退出码。
+- [x] 严格 JSON、精确数值与 wire codec；重复键、未知字段、null、非法类型拒绝。
+- [x] 显式店铺选择、all 冻结、类型/身份/definition、重复目标与缺失策略检查。
 
-## 2. 通用计划与两个资源 adapter
+## 2. 通用计划与 Shopify adapter
 
-- [ ] 先用 fake adapter 实现显式值和 source-copy；测试 source snapshot 冻结、全目标预检、
-  no-op、缺失记录策略、definition 不兼容和 app-owned/reserved 拒绝。
-- [ ] 编写并以 Shopify 对应工具验证固定 2026-10 GraphQL 查询/mutation，保留校验结果；
-  不执行真实店铺调用。测试实际 API 版本不符、鉴权缺失、identity 漂移和禁止跨源重定向。
-- [ ] 实现 metafieldsSet adapter，验证 digest 更新、显式 null 创建、25 项/10 MB 分批、
-  Shopify userErrors、冲突失败与真实 HTTP 被 fake 测试完全隔离。
-- [ ] 实现 metaobjectUpsert fields patch；验证未选字段保留、required fields、创建 DRAFT、
-  既有 status 不写、即时漂移检查，以及 require-cas 阻断。
-- [ ] 为元对象读写间的竞态窗口建立演练，验证结果/文档不把成功回读升级为 CAS 保障。
+- [x] literal/source-copy、源身份与快照冻结、全目标预检、no-op。
+- [x] 10 个 GraphQL operation 通过 Shopify 2026-10 schema validator。
+- [x] metafieldsSet：digest 更新/显式 null 创建、单项 mutation 和 10 MiB payload 限制。
+- [x] metaobject fields patch：未选字段保留、required、DRAFT 创建、既有 status 不写。
+- [x] kind/GID/逐店 override 校验、身份漂移、版本检查、拒绝 redirect、token 不回显。
+- [x] 元对象竞态演练与 require-cas 阻断；不把回读成功当成 CAS。
 
-## 3. 引用、业务 recipe 与多店执行
+## 3. 引用、recipe 与执行
 
-- [ ] 用非软件数据测试逐店 locator、variant 显式映射、reference validation；先测跨店 GID、
-  不唯一匹配、缺失 ref 和循环依赖失败，再实现 DAG 与创建后绑定。
-- [ ] 用合成配置实现软件 recipe，验证不同 channel/版本规则、Windows-only、精确捕获、
-  URL 目录/query/fragment 保留及 recipe 无独立写入路径。
-- [ ] 实现 plan/preview/execute hash 与身份绑定；测试执行参数不能扩大范围、snapshot
-  不可执行、预览非授权、参数变更须新计划。
-- [ ] 实现逐批即时回读和跨店 worker；测试全量预检任一失败零写入、失败停新任务、
-  在途请求结果收集、部分成功、no-op、错误码与结构化结果。
+- [x] 逐店 reference 与 variant 映射，definition/list 约束、DAG、创建后绑定。
+- [x] 跨店 GID、错误种类、不唯一、缺失引用、循环依赖的负向测试。
+- [x] 软件 recipe：channel/platform、Windows-only、不同版本规则、URL 非文件名部分保留。
+- [x] plan/preview/hash/身份绑定；snapshot 禁止执行；CLI 不接受运行期范围扩大。
+- [x] 多店 worker、失败停新任务、收集在途结果、partial/noop/mismatch。
 
-## 4. 记录、复验与恢复
+## 4. 证据与恢复
 
-- [ ] 先注入写前/写后进程中断和落盘错误，再实现 intent/checkpoint、run 锁、拒绝重放、
-  private artifact 权限、完整性校验及 path/symlink 拒绝。
-- [ ] 实现离线 inspect 与独立 readback；验证 OBSERVED_MATCH 与写入归因分离，
-  stdout JSON 不混诊断，输出不含 token 或原始 HTTP 敏感报文。
-- [ ] 实现 reconcile plan 恢复和 restore-from；验证源快照冻结、后续人工修改、创建项、UNKNOWN、缺 before
-  会阻断，且反向计划本身零写入、不能自动执行。
+- [x] intent/checkpoint、锁、冷启动拒绝重放、原子落盘、owner-only 权限与 symlink/hash 检查。
+- [x] 注入 intent/accepted 后落盘失败、遗留锁、transport unknown、回读不符与取消。
+- [x] inspect 离线、readback 独立 OBSERVED_MATCH；保留 accepted 与历史 unknown 归因。
+- [x] reconcile 保留旧 scope/desired/source，阻断已验证后的人工修改。
+- [x] restore 拒绝创建、缺 before/after、unknown、后续改动、引用 definition/list 不兼容。
+- [x] 安全复核并修正 locator 种类、override、restore unknown 和引用验证遗漏。
 
-## 5. 文档和发布前本地验收
+## 5. 本地交付验收
 
-- [ ] 编写精简 SKILL.md、UI metadata、三个 references 和合成示例；描述只覆盖实际能力。
-- [ ] 从干净 tracked snapshot 验证 npx skills 发现/copy-install；移出 provider cwd 后验证
-  混合 plan/inspect 与缺依赖路径，运行 skill-creator validator。
-- [ ] 运行所有相关 Go tests、go vet、race、launcher/安装/敏感信息测试及仓库 npm test；
-  对实际变更记录结果，不将旧工具测试算作新实现验收。
-- [ ] 对非软件字段、FAQ 元对象、引用依赖和软件 recipe 做完整行为复核；修复后验证。
-- [ ] 在 OpenSpec 内记录最终变更、验证与限制，形成一个可独立评审的实现 commit。
+- [x] 精简 SKILL、UI metadata、三个 references 与合成混合数据/recipe/snapshot。
+- [x] 外部 cwd 直接复制安装：mixed plan/inspect 成功，snapshot execute 被阻断。
+- [x] tracked snapshot npx copy-install、launcher 缺依赖/argv/exit、Skill validator。
+- [x] 全仓 npm test、最新 Go race/vet、敏感信息与 diff 检查。
+- [x] 最终安全复核闭环（包含 CLI 范围与 snapshot 边界）。
+- [x] 记录实际验证结果，整理为独立实现提交。
 
-## 6. 独立授权的后续证据
+## 6. 本次 GitHub 交付
 
-- [ ] 取得具体身份、店铺、资源范围的授权后做单店再多店 Admin readback 验收。
-- [ ] 对需要展示的业务另做前台验收，不以 API 一致代替页面展示。
-- [ ] 在明确 Git 目标授权后 push/PR/merge，并验证公开引用真实包含 Skill。
-- [ ] 验证从 GitHub 安装；binary Release 与消费项目 rollout 分别取得授权并验收。
+- [ ] push 本任务分支，创建中文 Draft PR 并关联聊天。
+- [ ] 验证公开 feature ref 包含 Skill，从 GitHub copy-install 后做离线演练。
+- [ ] 检查 PR 合并能力与 CI，修复本次引入的问题。
 
-本轮不执行以上远端操作；它们不阻止设计交付，也不能提前勾选。
+## 7. 不属于本轮授权的证据
 
-## 设计验证记录：2026-12-11
+- [ ] 明确授权身份、店铺、资源后做真实单店/多店 Admin readback 验收。
+- [ ] 对实际前台业务做展示验收。
+- [ ] 主线 merge、binary Release 与真实消费项目 rollout 分别授权和验收。
 
-- `npm run test:openspec`：4 个 change 全部通过 strict 校验。
-- `npm run scan:public`：工作树、index 与 Git metadata 扫描通过；运行时追加来源项目
-  标识的禁止清单，未将其内容写入公开文件。
-- Python JSON 解析与相对链接检查：2 个 JSON 示例有效，所有本地链接可解析。
-- `git diff --cached --check`：通过。
-- 设计复核覆盖混合资源、源快照、引用依赖、元对象部分更新、非 CAS 限制、并发 partial、
-  unknown、人工后续修改与反向计划。补齐显式 reconcile 入口，避免恢复时意外采用新源值。
-- Skill validator、copy-install、新 Go executor tests、GraphQL schema validation：未运行，
-  原因是本轮只新增 OpenSpec，尚无产品 Skill、执行器或生成的 GraphQL 操作。
-- Shopify 远端读写、Git push/merge、Release、消费安装：未运行，本轮不在此操作范围。
+## 验证记录（2026-12-11）
 
-OpenSpec 的 planning artifacts 齐全只表示设计可评审；以上实施任务仍未完成。
+- 设计阶段：OpenSpec strict、公开扫描、JSON/链接与 diff 校验通过；设计 commit 保留。
+- 实施 RED：发现安装测试在 Skill 不存在时失败；输入/执行器测试在实现缺失时失败。
+- `go test ./...`：当前 codec、planner、Shopify fake HTTP、runner、recovery 与故障测试通过。
+- `go test -race ./...`、`go vet ./...`：最终实现通过（含恢复、取消、逐店映射与 page scope alternatives）。
+- Shopify `validate.mjs --api admin --version 2026-10`：10 个 operation 校验通过，resolvedVersion=2026-10。
+- 外部 cwd direct copy：计划包含两类资源、inspect hash 一致、snapshot execute exit 3。
+- 未调用真实 Shopify；本地执行回读使用 fake adapter，不宣称真实店铺或 Live 验收。
+
+- `npm test`：42 项 Node 测试、4 个 Go module、4 个 shell 入口和 4 个 OpenSpec change 全部通过。
+  首轮两处旧安装断言固定为三个 Skill，已更新并完整重跑通过。
+- `quick_validate.py skills/shopify-custom-data-sync`：通过。
+- 带运行时私有 denylist 的公开扫描、4 个 JSON fixtures、相对文档链接、staged diff 检查：通过。
+- 最终安全复核：输入/身份、网络凭据边界、unknown/锁、恢复及 CLI 范围无新增阻断问题。
+- 实施取舍：每个 mutation 一项，优先清晰的 intent/accepted/readback 归因；不作性能声明。

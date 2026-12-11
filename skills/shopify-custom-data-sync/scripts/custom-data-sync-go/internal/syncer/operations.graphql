@@ -1,0 +1,64 @@
+query Identity {
+  shop { id myshopifyDomain }
+  currentAppInstallation { id app { id } accessScopes { handle } }
+}
+
+query ResolveNode($id: ID!) {
+  node(id: $id) {
+    id __typename
+    ... on Product { handle }
+    ... on Collection { handle }
+    ... on Page { handle }
+    ... on Metaobject { type handle definition { id } }
+  }
+}
+
+query ResolveProduct($query: String!) {
+  products(first: 2, query: $query) { nodes { id handle } pageInfo { hasNextPage } }
+}
+query ResolveCollection($query: String!) {
+  collections(first: 2, query: $query) { nodes { id handle } pageInfo { hasNextPage } }
+}
+query ResolvePage($query: String!) {
+  pages(first: 2, query: $query) { nodes { id handle } pageInfo { hasNextPage } }
+}
+query ResolveMetaobject($handle: MetaobjectHandleInput!) {
+  metaobjectByHandle(handle: $handle) { id type handle definition { id } }
+}
+
+query ReadMetafield($id: ID!, $namespace: String!, $key: String!, $ownerType: MetafieldOwnerType!) {
+  node(id: $id) {
+    id __typename
+    ... on HasMetafields {
+      metafield(namespace: $namespace, key: $key) { id type value compareDigest }
+    }
+  }
+  metafieldDefinitions(first: 2, ownerType: $ownerType, namespace: $namespace, key: $key) {
+    nodes { id namespace key type { name } validations { name value } }
+    pageInfo { hasNextPage }
+  }
+}
+
+query ReadMetaobject($handle: MetaobjectHandleInput!, $type: String!) {
+  metaobjectByHandle(handle: $handle) {
+    id type handle updatedAt fields { key type value }
+    capabilities { publishable { status } }
+  }
+  metaobjectDefinitionByType(type: $type) {
+    id type fieldDefinitions { key required type { name } validations { name value } }
+    capabilities { publishable { enabled } }
+  }
+}
+
+mutation SetMetafield($metafields: [MetafieldsSetInput!]!) {
+  metafieldsSet(metafields: $metafields) {
+    metafields { id }
+    userErrors { field code message }
+  }
+}
+mutation UpsertMetaobject($handle: MetaobjectHandleInput!, $metaobject: MetaobjectUpsertInput!) {
+  metaobjectUpsert(handle: $handle, metaobject: $metaobject) {
+    metaobject { id }
+    userErrors { field code message }
+  }
+}

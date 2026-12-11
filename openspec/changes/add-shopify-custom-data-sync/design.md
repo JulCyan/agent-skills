@@ -1,11 +1,11 @@
 # Shopify Custom Data Sync 设计
 
-状态：设计阶段；第一版同时包含 metafields 与 metaobjects。本文中的 CLI 是拟实现合同，
-不是已经可运行的命令。任务状态仅维护于 [tasks.md](tasks.md)。
+状态：第一版实现；同时包含 metafields 与 metaobjects。本文记录最终实现合同；
+实际完成与验收状态仅维护于 [tasks.md](tasks.md)。
 
 ## 1. 产品与分层
 
-产品名保持 `shopify-custom-data-sync`，UI 标明独立维护者。它面向 Shopify Custom Data
+产品名保持 `shopify-custom-data-sync`，由本仓库独立维护。它面向 Shopify Custom Data
 的审计和单向同步；不承担整个店铺的数据复制。第一版 description 只声明已实现的
 metafield values、metaobject entries 与 definition 兼容审计，不宣称能同步 definitions。
 
@@ -165,8 +165,8 @@ plan 冻结读取到的 source snapshot、读取时间和 hash；apply 使用已
 | `apply --plan ... --execute --expect-plan <sha>` | 按与 preview 相同的身份和计划执行，逐批自动回读 |
 | `readback --plan ...` | 单独联网比对目标与已冻结期望值；不补写 |
 | `inspect --plan ...` | 离线检查 plan/receipt 完整性与下一步；不读凭据、不联网 |
-| `plan --reconcile <plan> --stores-config ...` | 保留原 desired 和 scope，读取现状后生成恢复计划 |
-| `plan --restore-from <run> --stores-config ...` | 将符合条件的旧值生成新的反向计划；不直接回滚 |
+| `plan --reconcile <plan> --out <new-run-dir>` | 保留原 desired 和 scope，读取现状后生成恢复计划 |
+| `plan --restore-from <run> --out <new-run-dir>` | 将符合条件的旧值生成新的反向计划；不直接回滚 |
 
 正常流程：
 
@@ -181,13 +181,13 @@ custom-data-sync readback --plan .runtime/custom-data-sync/run-a/plan.json
 ```
 
 `plan` 参数还包括 `--on-missing error|create`（默认 error）、`--require-cas`
-（默认 false）、`--out <new-run-dir>`、`--timeout`、`--parallel`（默认 1）。
-`--out` 必须是新的 run 目录，默认位于调用者 `.runtime/custom-data-sync/<run-id>/`。
+（默认 false）、`--out <new-run-dir>`、`--parallel`（默认 1）。
+`--out` 必填且必须是新的 run 目录；请求固定 30 秒 timeout，支持进程取消信号。
 计划和回读只访问选定范围；不读客户/订单或整店数据库。
 
 apply/readback 只接受 plan 指向的身份与数据范围；apply 不接受额外 input、stores、
-recipe、platform 或期望值来改变计划。允许显式 `--stores-config` 重定位配置文件，
-但必须与冻结的 canonical shop、app identity、API version 完全一致。
+recipe、platform 或期望值来改变计划。运行与恢复直接使用 plan 中冻结的店铺连接配置和 token 环境变量名，不支持
+运行时重新指定 stores-config；canonical shop、app identity、scopes、API version 必须完全一致。
 `--expect-plan` 防止执行与 preview 不同的内容；hash、plan 文件和 preview 都不是
 授权本身。Skill 基于用户已批准的具体范围执行，不因分命令重复索取同一授权。
 
@@ -201,7 +201,8 @@ recipe、platform 或期望值来改变计划。允许显式 `--stores-config` �
 ### Metafields
 
 用 `metafieldsSet`；更新必须带读取的 `compareDigest`，创建必须显式发送 null 而不是
-省略该属性。单批最多 25 项且 payload 不超过 10 MB；按资源依赖、店铺和稳定顺序分批。
+省略该属性。第一版每个 mutation 固定一项，低于 25 项上限且 payload 不超过 10 MB；
+按资源依赖、店铺和稳定顺序执行，使 intent/accepted/readback 按项归因。
 原子性仅属于单次 mutation，不扩展到多个批次或店铺。
 依据：[metafieldsSet](https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/metafieldsSet)。
 
@@ -290,18 +291,19 @@ plan hash 用于完整性和批准内容绑定，不宣称防御能重写全部�
 skills/shopify-custom-data-sync/
   SKILL.md
   agents/openai.yaml
-  references/{cli-contract,input-contract,result-contract}.md
+  references/{input,execution,shopify-api}.md
   assets/examples/                  # 合成店铺/混合数据/版本 recipe
   scripts/custom-data-sync.sh
   scripts/custom-data-sync-go/
     go.mod
     cmd/custom-data-sync/main.go
-    internal/{app,config,model,recipe,plan,shopifyadmin,runstate}/
+    internal/syncer/                  # codec、config、planner、adapter、runner、recovery、runstore、CLI
 ```
 
 Go module 对齐仓库 Go 1.25.1，沿用已有产品的标准库 `flag` 与显式依赖注入；这棵固定
 命令树不需要 Viper 的自动环境覆盖，也不新增框架依赖。写入范围只能来自显式参数和
-已冻结 plan，不能被环境变量覆盖。HTTP client、clock、artifact store 可替换以测试。
+已冻结 plan，不能被环境变量覆盖。adapter 与 HTTP transport 显式注入，artifact store 用隔离临时目录进行落盘故障测试。
+相关领域逻辑保留在单一 internal/syncer 包，避免仅为目录层级引入互相转换的模型。
 
 wrapper 按显式 trusted binary → bundled Go source → NEEDS_SETUP 选择；临时 build
 使用本地 toolchain、关闭 workspace/继承 build flags，保留调用 cwd 并原样透传 exit。
@@ -327,3 +329,12 @@ receipt 写入失败、冷启动复验与再次执行阻断。
 真实验收另限定 source/target 店铺、app 身份、owner/namespace/key/type/handle；先单店
 再多店，并把 Admin readback、前台展示、开源安装和 Release 证据分别记录。
 本设计不提出性能指标；不得把并发参数或一次运行耗时表述为性能提升验收。
+
+## 实施细化
+
+- JSON 数字不经 float64；整数按 Shopify ±9007199254740991 范围验证，decimal 最多
+  13 位整数/9 位小数；数字列表 wire 使用字符串数组，日期时间保留小数秒。
+- source 读取按店铺与资源复用同一快照，保存 source identity；恢复不重读来源。
+- accepted 后 mismatch 仍保留 writeAccepted 标记，结果为 PARTIAL；证据不确定优先
+  NEEDS_ATTENTION。restore 同时检查运行级 HasUnknown 和逐项 verified evidence。
+- 对路径拒绝 symlink；macOS 临时目录测试使用物理路径。单次自动化测试不声称吞吐性能。

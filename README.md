@@ -8,6 +8,10 @@ Status: **Public preview**
 
 ## Available Skills
 
+- `shopify-custom-data-sync` — plans, previews, executes and verifies scoped
+  metafields and metaobjects, with reference dependencies, recipes and recovery.
+  Available on the reviewed feature ref until this change merges.
+
 - `shopify-media-sync` — plans, previews, executes, inspects, and safely
   recovers Shopify Files media synchronization.
 - `theme-template-sync` — plans, previews, and executes scoped Shopify JSON
@@ -57,6 +61,13 @@ binary, so systems without Go fail closed.
 Optional Lark/Feishu inputs require `lark-cli`; local CSV, XLSX, JSON, zip, and
 directory inputs do not.
 
+### `shopify-custom-data-sync`
+
+Uses an explicit trusted `CUSTOM_DATA_SYNC_BINARY` or builds its bundled Go
+module. Tokens come only from named process environment variables. API 2026-10
+is pinned; metafields use compareDigest, while metaobjects use read-check-readback
+without atomic CAS. Snapshot plans are offline and cannot execute.
+
 ### `theme-template-sync`
 
 `theme-template-sync` uses an explicit trusted `THEME_TEMPLATE_SYNC_BINARY`
@@ -98,7 +109,7 @@ English and Simplified Chinese presentation without changing evidence or JSON.
 Requirements:
 
 - Node.js 22.20 or newer (required by the pinned Skills CLI acceptance suite)
-- Go 1.25.1 or newer, as declared by all three bundled modules
+- Go 1.25.1 or newer, as declared by all four bundled modules
 
 Run all checks:
 

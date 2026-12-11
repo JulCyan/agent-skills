@@ -52,7 +52,7 @@ function scrubShopifyCredentials(environment) {
 }
 
 test(
-  'tracked snapshot installs three self-contained Skills into a disposable sandbox',
+  'tracked snapshot installs four self-contained Skills into a disposable sandbox',
   { timeout: 120_000 },
   async (t) => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'agent-skills-sandbox-install-'));
@@ -102,13 +102,21 @@ test(
       },
     );
     const installOutput = `${installStdout}\n${installStderr}`;
-    assert.match(installOutput, /Found 3 skills\b/);
-    assert.match(installOutput, /Installed 3 skills\b/);
+    assert.match(installOutput, /Found 4 skills\b/);
+    assert.match(installOutput, /Installed 4 skills\b/);
     assert.match(installOutput, /\bshopify-media-sync\b/);
     assert.match(installOutput, /\btheme-template-sync\b/);
     assert.match(installOutput, /\bweb-performance-lab\b/);
 
+    assert.match(installOutput, /\bshopify-custom-data-sync\b/);
+
     const lock = JSON.parse(await readFile(path.join(consumer, 'skills-lock.json'), 'utf8'));
+    const customEntry = lock.skills['shopify-custom-data-sync'];
+    assert.match(customEntry.computedHash, /^[a-f0-9]{64}$/);
+    assert.equal((await verifyInstalledSkill({ projectRoot: consumer, skillName: 'shopify-custom-data-sync' })).status, 'MATCH');
+    const customWrapper = path.join(consumer, '.agents/skills/shopify-custom-data-sync/scripts/custom-data-sync.sh');
+    const { stdout: customHelp } = await execFileAsync(customWrapper, ['--help'], { cwd: caller, env: { ...process.env, CUSTOM_DATA_SYNC_BINARY: '' } });
+    assert.match(customHelp, /Shopify Custom Data/);
     const entry = lock.skills['shopify-media-sync'];
     assert.equal(lock.version, 1);
     assert.equal(entry.sourceType, 'local');

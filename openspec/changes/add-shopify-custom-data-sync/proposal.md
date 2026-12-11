@@ -21,8 +21,8 @@
 
 ## Scope
 
-本 change 的当前交付是设计与验收合同，尚不创建可安装 Skill 或执行器。
-后续第一版实施范围已包含以下两类数据，不把 metaobjects 延后为第二版：
+本 change 交付可安装 Skill、Go 执行器、合成验收和 Draft PR。第一版同时包含
+以下两类数据，不把 metaobjects 延后为第二版：
 
 | 能力 | 第一版范围 |
 | --- | --- |
@@ -39,7 +39,8 @@
 - 订单、客户、价格、库存、媒体文件、主题代码、模板 JSON 或翻译数据同步。
 - 自动删除、清空未选字段、重命名资源、定义迁移、自动回滚或自动发布 metaobject。
 - 第三方 app-owned、Shopify reserved 数据及凭据管理。
-- 修改来源项目、安装到消费项目、Git push/merge、Release 或真实 Shopify 写入。
+- 修改来源项目、真实消费项目 rollout、Git merge、Release 或真实 Shopify 写入。
+  本次已授权任务分支 push 与 Draft PR；GitHub 临时安装验收包含在交付范围内。
 
 ## Capabilities
 

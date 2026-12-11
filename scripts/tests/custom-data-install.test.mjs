@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { cp, mkdtemp, rm, readFile, mkdir, writeFile, chmod } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const exec = promisify(execFile);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+test('custom data copied Skill plans mixed resources outside provider and cannot execute snapshot', async (t) => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'custom-data-install-'));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  const skill = path.join(tmp, 'installed');
+  await cp(path.join(root, 'skills/shopify-custom-data-sync'), skill, { recursive: true });
+  const wrapper = path.join(skill, 'scripts/custom-data-sync.sh');
+  const examples = path.join(skill, 'assets/examples');
+  const env = { ...process.env, CUSTOM_DATA_SYNC_BINARY: '', GOFLAGS: '-invalid-inherited', GOWORK: '/invalid/workspace' };
+  const options = { cwd: tmp, env };
+  const { stdout } = await exec(wrapper, ['plan', '--input', path.join(examples, 'desired.json'),
+    '--snapshot', path.join(examples, 'snapshot.json'), '--stores-config', path.join(examples, 'stores.json'),
+    '--stores', 'store-a', '--out', 'run', '--format', 'json'], options);
+  const plan = JSON.parse(stdout);
+  assert.equal(plan.status, 'PLANNED');
+  const saved = JSON.parse(await readFile(path.join(tmp, 'run/plan.json'), 'utf8'));
+  assert.equal(saved.executable, false);
+  assert.deepEqual(new Set(saved.operations.map((x) => x.resource.kind)), new Set(['metafield', 'metaobject']));
+  const inspection = await exec(wrapper, ['inspect', '--plan', 'run/plan.json', '--format', 'json'], options);
+  assert.equal(JSON.parse(inspection.stdout).planSHA, plan.planSHA);
+  await assert.rejects(exec(wrapper, ['apply', '--plan', 'run/plan.json', '--execute', '--expect-plan', plan.planSHA, '--format', 'json'], options),
+    (e) => e.code === 3 && JSON.parse(e.stdout).status === 'BLOCKED');
+});
+
+test('custom data launcher preserves argv and exit, and fails closed without a toolchain', async (t) => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'custom-data-launcher-'));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  const wrapper = path.join(root, 'skills/shopify-custom-data-sync/scripts/custom-data-sync.sh');
+  const empty = path.join(tmp, 'empty-path');
+  await mkdir(empty);
+  const env = { ...process.env, PATH: empty, CUSTOM_DATA_SYNC_BINARY: '' };
+  await assert.rejects(exec(wrapper, ['--help'], { cwd: tmp, env }),
+    (e) => e.code === 2 && JSON.parse(e.stdout).status === 'NEEDS_SETUP');
+  await assert.rejects(exec(wrapper, ['--help'], { cwd: tmp, env: { ...env, CUSTOM_DATA_SYNC_BINARY: path.join(tmp, 'missing') } }),
+    (e) => e.code === 2 && JSON.parse(e.stdout).reason === 'trusted-binary-not-executable');
+  const trusted = path.join(tmp, 'trusted executor');
+  await writeFile(trusted, '#!/bin/sh\nprintf "%s\\n" "$CUSTOM_DATA_SYNC_CALLER_CWD" "$@"\nexit 7\n');
+  await chmod(trusted, 0o700);
+  await assert.rejects(exec(wrapper, ['inspect', 'a b', 'literal$argument'], { cwd: tmp, env: { ...env, CUSTOM_DATA_SYNC_BINARY: trusted } }),
+    (e) => e.code === 7 && e.stdout.endsWith('inspect\na b\nliteral$argument\n'));
+});

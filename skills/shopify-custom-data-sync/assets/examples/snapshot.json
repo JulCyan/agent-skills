@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "stores": [
+    {
+      "storeId": "store-a",
+      "identity": {
+        "shopId": "gid://shopify/Shop/1",
+        "domain": "example-a.myshopify.com",
+        "appId": "gid://shopify/App/1",
+        "installationId": "gid://shopify/AppInstallation/1",
+        "scopes": [
+          "read_content",
+          "read_metaobject_definitions",
+          "read_metaobjects",
+          "read_products",
+          "write_content",
+          "write_metaobjects",
+          "write_products"
+        ]
+      }
+    },
+    {
+      "storeId": "store-b",
+      "identity": {
+        "shopId": "gid://shopify/Shop/2",
+        "domain": "example-b.myshopify.com",
+        "appId": "gid://shopify/App/1",
+        "installationId": "gid://shopify/AppInstallation/2",
+        "scopes": [
+          "read_content",
+          "read_metaobject_definitions",
+          "read_metaobjects",
+          "read_products",
+          "write_content",
+          "write_metaobjects",
+          "write_products"
+        ]
+      }
+    }
+  ],
+  "locators": [
+    {
+      "storeId": "store-a",
+      "locator": {
+        "kind": "product",
+        "handle": "mug"
+      },
+      "resolved": {
+        "id": "gid://shopify/Product/1",
+        "kind": "product",
+        "handle": "mug"
+      }
+    },
+    {
+      "storeId": "store-b",
+      "locator": {
+        "kind": "product",
+        "handle": "mug"
+      },
+      "resolved": {
+        "id": "gid://shopify/Product/2",
+        "kind": "product",
+        "handle": "mug"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "storeId": "store-a",
+      "resource": {
+        "kind": "metafield",
+        "ownerId": "gid://shopify/Product/1",
+        "ownerKind": "product",
+        "namespace": "custom",
+        "key": "care"
+      },
+      "snapshot": {
+        "exists": true,
+        "id": "gid://shopify/Metafield/1",
+        "fields": {
+          "value": {
+            "type": "single_line_text_field",
+            "value": "Old care",
+            "digest": "synthetic-before"
+          }
+        }
+      }
+    },
+    {
+      "storeId": "store-a",
+      "resource": {
+        "kind": "metaobject",
+        "type": "faq",
+        "handle": "shipping"
+      },
+      "snapshot": {
+        "exists": true,
+        "id": "gid://shopify/Metaobject/1",
+        "fields": {
+          "answer": {
+            "type": "multi_line_text_field",
+            "value": "Old answer"
+          },
+          "note": {
+            "type": "single_line_text_field",
+            "value": "Preserve this field"
+          }
+        },
+        "definition": {
+          "id": "gid://shopify/MetaobjectDefinition/1",
+          "type": "faq",
+          "publishable": true,
+          "fields": {
+            "answer": {
+              "type": "multi_line_text_field",
+              "required": true
+            },
+            "note": {
+              "type": "single_line_text_field",
+              "required": false
+            }
+          }
+        },
+        "status": "ACTIVE",
+        "updatedAt": "2026-01-01T00:00:00Z"
+      }
+    },
+    {
+      "storeId": "store-a",
+      "resource": {
+        "kind": "metafield",
+        "ownerId": "gid://shopify/Shop/1",
+        "ownerKind": "shop",
+        "namespace": "downloads",
+        "key": "stable_windows"
+      },
+      "snapshot": {
+        "exists": true,
+        "id": "gid://shopify/Metafield/11",
+        "fields": {
+          "value": {
+            "type": "url",
+            "value": "https://cdn.example.com/releases/4.1.0/App-4.1.0.exe?channel=stable#download",
+            "digest": "synthetic-before"
+          }
+        }
+      }
+    },
+    {
+      "storeId": "store-a",
+      "resource": {
+        "kind": "metafield",
+        "ownerId": "gid://shopify/Shop/1",
+        "ownerKind": "shop",
+        "namespace": "downloads",
+        "key": "stable_macos"
+      },
+      "snapshot": {
+        "exists": true,
+        "id": "gid://shopify/Metafield/11",
+        "fields": {
+          "value": {
+            "type": "url",
+            "value": "https://cdn.example.com/releases/4.1.0/App-4.1.0.dmg?channel=stable#download",
+            "digest": "synthetic-before"
+          }
+        }
+      }
+    },
+    {
+      "storeId": "store-b",
+      "resource": {
+        "kind": "metafield",
+        "ownerId": "gid://shopify/Product/2",
+        "ownerKind": "product",
+        "namespace": "custom",
+        "key": "care"
+      },
+      "snapshot": {
+        "exists": true,
+        "id": "gid://shopify/Metafield/2",
+        "fields": {
+          "value": {
+            "type": "single_line_text_field",
+            "value": "Old care",
+            "digest": "synthetic-before"
+          }
+        }
+      }
+    },
+    {
+      "storeId": "store-b",
+      "resource": {
+        "kind": "metaobject",
+        "type": "faq",
+        "handle": "shipping"
+      },
+      "snapshot": {
+        "exists": true,
+        "id": "gid://shopify/Metaobject/2",
+        "fields": {
+          "answer": {
+            "type": "multi_line_text_field",
+            "value": "Old answer"
+          },
+          "note": {
+            "type": "single_line_text_field",
+            "value": "Preserve this field"
+          }
+        },
+        "definition": {
+          "id": "gid://shopify/MetaobjectDefinition/2",
+          "type": "faq",
+          "publishable": true,
+          "fields": {
+            "answer": {
+              "type": "multi_line_text_field",
+              "required": true
+            },
+            "note": {
+              "type": "single_line_text_field",
+              "required": false
+            }
+          }
+        },
+        "status": "ACTIVE",
+        "updatedAt": "2026-01-01T00:00:00Z"
+      }
+    },
+    {
+      "storeId": "store-b",
+      "resource": {
+        "kind": "metafield",
+        "ownerId": "gid://shopify/Shop/2",
+        "ownerKind": "shop",
+        "namespace": "downloads",
+        "key": "stable_windows"
+      },
+      "snapshot": {
+        "exists": true,
+        "id": "gid://shopify/Metafield/12",
+        "fields": {
+          "value": {
+            "type": "url",
+            "value": "https://cdn.example.com/releases/4.1.0/App-4.1.0.exe?channel=stable#download",
+            "digest": "synthetic-before"
+          }
+        }
+      }
+    },
+    {
+      "storeId": "store-b",
+      "resource": {
+        "kind": "metafield",
+        "ownerId": "gid://shopify/Shop/2",
+        "ownerKind": "shop",
+        "namespace": "downloads",
+        "key": "stable_macos"
+      },
+      "snapshot": {
+        "exists": true,
+        "id": "gid://shopify/Metafield/12",
+        "fields": {
+          "value": {
+            "type": "url",
+            "value": "https://cdn.example.com/releases/4.1.0/App-4.1.0.dmg?channel=stable#download",
+            "digest": "synthetic-before"
+          }
+        }
+      }
+    }
+  ]
+}
