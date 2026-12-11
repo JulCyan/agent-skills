@@ -17,15 +17,14 @@
 
 ## 表格怎么填
 
-复制 [空白 CSV](../assets/media-template.csv)，保留表头，在下一行开始填写。
-可参考 [全场景 CSV 总览](../assets/media-example.csv)：七类操作共九行，包含 en、de、jp 三种默认 ALT 示例。
-总览用于对照填写，**不要整表执行**；各行需要的主语言、素材和 evidence 不同。
-从下方场景表选择一份独立 CSV，或将需要的行复制到空白模板。
-空白模板只有表头，填入至少一条有效记录后才能 plan。CSV 的备注也写明每个示例的前提，但不会自动设置 CLI 参数。
+复制 [CSV 模板](../assets/media-template.csv)。同一个表里包含普通上传、上传并改名、同名替换、
+仅默认 ALT、仅补翻译、全量更新、仅图片七行示例，备注说明每行填法。
+正式使用时保留表头、删除示例行，再填本次实际数据。示例中的同名图片用于演示不同场景，
+不是一个待执行批次；不要把全部示例原样执行。无需按场景维护多份模板。
 
 | 列名 | 必填 | 填写规则 |
 | --- | --- | --- |
-| `序号` | 建议填写 | 本批次内使用唯一、稳定的编号；复用 evidence 时保留原编号，不因删行而重新编号。省略时使用表格行号 |
+| `序号` | 建议填写 | 本批次内使用唯一、稳定的编号；复用 evidence 时保留匹配的原编号。省略时使用表格行号 |
 | `source图片名` | 是 | 原文件／引用名称，含扩展名。新增且不改名时，直接填待上传文件名 |
 | `target图片文件名` | 否 | 本次上传使用的文件名；留空表示沿用 source |
 | `en`、`de`、`jp`、`fr` | 按需 | 对应语言的完整 ALT 文案，图片本身的文字不会由此改变 |
@@ -57,28 +56,20 @@ XLSX 使用同样的列，多个工作表时明确 `--sheet-name`。
 
 ## 按操作场景准备
 
-下表的序号对应总览中的 `序号`。独立 CSV 保留同一行数据；链接中的示例使用合成素材，
-正式使用时替换为自己的文件名和确认过的文案。`locales` 的多语言值在命令中用逗号分隔。
+下表与 CSV 的七行示例对应。仅默认 ALT 的示例使用 en；主语言为 de 或 ja 时，分别填写 de 或 jp 列。
 
-| 场景／序号 | 独立 CSV | 图片与 evidence | 主语言／语言范围及预期结果 |
-| --- | --- | --- | --- |
-| 普通上传／1 | [upload.csv](../assets/scenarios/upload.csv) | 提供 `rectangle.svg`；target 留空 | 主语言 en，`--locales en`；上传图片并写英文 ALT |
-| 上传并改名／2 | [rename.csv](../assets/scenarios/rename.csv) | 提供 `circle.svg`，不是 source 的旧文件 | 主语言 en，`--locales en`；用新文件名上传并写英文 ALT，页面引用另处理 |
-| 同名替换／3 | [replace.csv](../assets/scenarios/replace.csv) | 提供新版 `replacement.svg` 及匹配的既有 evidence | 主语言 en，`--locales en`；替换图片并更新英文 ALT |
-| 仅默认 ALT（英文）／4 | [alt-en.csv](../assets/scenarios/alt-en.csv) | 不提供素材；需要匹配的既有 evidence | 主语言 en，`--locales en`；只改基础 ALT |
-| 仅默认 ALT（德文）／5 | [alt-de.csv](../assets/scenarios/alt-de.csv) | 不提供素材；需要匹配的既有 evidence | 主语言 de，`--locales de`；德文写入基础 ALT，不是德文翻译 |
-| 仅默认 ALT（日文）／6 | [alt-ja.csv](../assets/scenarios/alt-ja.csv) | 不提供素材；需要匹配的既有 evidence | 主语言 ja，填写 jp 列，`--locales jp`；日文写入基础 ALT |
-| 仅补翻译／7 | [translation-fr.csv](../assets/scenarios/translation-fr.csv) | 不提供素材；需要匹配的既有 evidence；en 留空 | 主语言 en，`--locales fr`；只补法文翻译，基础 ALT 不动 |
-| 全量更新／8 | [full-update.csv](../assets/scenarios/full-update.csv) | 提供 `composition.svg`；source 为原名，target 为新名 | 主语言 en，`--locales en,de,jp,fr`；图片、文件名、基础 ALT 和翻译一起处理，页面引用另处理 |
-| 仅图片／9 | [image-only.csv](../assets/scenarios/image-only.csv) | 提供 `image-only.svg`；语言列全空 | `--locales none`；只上传图片，不更新已有 ALT 或翻译 |
-
-同名替换示例用 evidence 明确定位现有文件；没有 evidence 时，plan 可能显示同名 upload，
-仍可能按 duplicate policy 替换远端同名图片，不能只凭动作名判断远端有无文件。
-如果替换图片时不想更新 ALT，也可以把第 3 类清单的语言范围设为 `none`。
+| 场景 | 表格与素材 | 执行时注意 |
+| --- | --- | --- |
+| 普通上传（1） | source 填素材名，target 留空；提供同名图片 | 按需填写 ALT；确认远端同名文件的处理方式 |
+| 上传并改名（2） | source 填原名，target 填新名；素材已经使用新名 | 如页面需要换引用，另交外部主题流程；仅上传 Files 不代表页面已换图 |
+| 同名替换（3） | source 填现有文件名，target 留空；提供同名的新图片 | 有既有 evidence 时传明确路径；plan 可能显示 upload 或 replace，不能只凭动作名判断远端有无同名文件 |
+| 仅默认 ALT（4） | 文件名保持不变，只填主语言列；不交素材 | 必须提供可复用 evidence，选择对应 `--locales` |
+| 仅补翻译（5） | 文件名保持不变，只填所需翻译列；不交素材 | 必须提供可复用 evidence，排除不需要更新的语言 |
+| 全量更新（6） | 按文件名规则交素材，填写需要的语言列 | 检查 plan 是否只包含本次需要的图片、文件名、ALT 与翻译动作 |
+| 仅图片（7） | 按文件名规则交素材 | 使用 `--locales none`，不把表里已有文案一起写入 |
 
 **仅有“远端已存在图片”不足以生成无素材的首次 ALT 计划。** 当前 planner 不按文件名在线寻找图片；
-还需要已有 evidence 中可复用的远端文件身份。复用时核对 store、目标文件名及序号；
-输入和 evidence 都有序号时必须一致，删选行后不要重新编号。
+还需要已有 evidence 中可复用的远端文件身份；输入和 evidence 都有序号时，store、目标文件名和序号需匹配。
 没有时先说明缺项，不捏造记录，也不为了让 plan 通过而
 加入素材并取得额外的上传／替换动作。恢复未完成的旧任务使用其明确 plan 和 `inspect`，不要另建计划绕过失败状态。
 
@@ -97,6 +88,7 @@ XLSX 使用同样的列，多个工作表时明确 `--sheet-name`。
 media.csv
 images/
   rectangle.svg
+  circle.svg
 ```
 
 支持的常见图片格式包括 PNG、JPEG、WebP、GIF、SVG；实际上传仍以 Shopify 接受的类型和限制为准。
@@ -108,41 +100,29 @@ Sheet 需要明确链接／token 以及工作表名称或 ID；Drive 可提供�
 
 ## 本地练习与正式交付
 
-在一个空白练习目录中，先用“普通上传”这一份 CSV 和对应图片练习；不要把场景总览当作输入。
+在一个空白练习目录中，复制模板和配套图片，表格中仅保留表头及第 1、2 行上传示例。
 不要覆盖已有材料，也不要编辑 Skill 安装副本。
 `<skill-dir>` 替换为安装后的 Skill 路径：
 
 ```bash
-cp "<skill-dir>/assets/scenarios/upload.csv" ./media.csv
-mkdir ./images
-cp "<skill-dir>/assets/example-images/rectangle.svg" ./images/
+cp "<skill-dir>/assets/media-template.csv" ./media.csv
+cp -R "<skill-dir>/assets/example-images" ./images
 ```
 
 将 [配置合同](config-contract.md) 中的合成配置示例保存到练习目录的 `stores.config.json`，
-然后运行以下本地命令。这里只使用合成 `store-us`，不需要 Shopify 凭据，不运行 `--execute`：
+确认 `media.csv` 已只保留表头及序号 1、2 的示例后，运行以下本地命令。
+这里只使用合成 `store-us`，不需要 Shopify 凭据，不运行 `--execute`：
 
 ```bash
 <skill-dir>/scripts/shopify-media-sync.sh plan --input media.csv --source-root ./images --stores-config ./stores.config.json --stores store-us --locales en --out-dir .runtime/media-sync/example
 <skill-dir>/scripts/shopify-media-sync.sh apply --plan .runtime/media-sync/example/plan.json --stores-config ./stores.config.json --format json
 ```
 
-预期 plan 有一行、零规划错误；文件为 `rectangle.svg`，默认 ALT 为英文，没有翻译动作。
+预期 plan 有两行、零规划错误；第二行使用 `circle.svg`，默认 ALT 取英文，不产生翻译动作。
 这个例子不指定 template，只演示 Files 计划和 preview。
 重复练习用新的输出目录。运行条件见依赖合同，本地练习成功不证明真实远端可执行。
 
-其它上传场景同样先复制对应的独立 CSV 和所需图片到工作目录，再按场景表调整语言参数。
-若资源是 ZIP，把 `--source-root ./images` 替换为 `--zip ./images.zip`，不要同时传两个来源。
-同名替换增加 `--state <evidence-path>`；纯 ALT／翻译还要移除整个资源来源参数。
-例如已准备好自己的德文 ALT 清单、主语言为 de 的店铺配置和既有 evidence 时：
-
-```bash
-<skill-dir>/scripts/shopify-media-sync.sh plan --input ./media.csv --state <evidence-path> --stores-config ./stores.config.json --stores <store-id> --locales de --out-dir .runtime/media-sync/alt-only
-```
-
-纯 ALT 示例不附带 `existing-*.svg` 或可用于真实执行的模拟 evidence；缺少自己的匹配记录时，
-这些示例会产生规划错误，应先补齐前提，不能把错误示例标为可执行。
-
-正式交付时填写空白模板、提供真实素材及执行需求，替换为自己的配置与范围后重新 plan。
+正式交付时删除模板示例、填写实际数据、提供真实素材及执行需求，替换为自己的配置与范围后重新 plan。
 有既有记录时显式传 `--state <evidence-path>`；不要自动选择最近一次记录。计划生成后核对
 `summary.errors`、每行文件名、资源 SHA、stores、ALT 和 actions；preview 后的真实执行仍遵循
 [Skill 标准流程](../SKILL.md)，需要针对当前计划确认。

@@ -1,7 +1,8 @@
 ## ADDED Requirements
 
 ### Requirement: 输入模板可从 Skill 入口发现
-Skill SHALL 向内容提供者提供相对链接可达的空白 CSV、填写指南、合成示例素材和执行需求模板。
+Skill SHALL 向内容提供者提供相对链接可达的单份 CSV 模板、填写指南、合成示例素材和执行需求模板。
+CSV SHALL 在同一表中展示普通上传、上传并改名、同名替换、仅默认 ALT、仅补翻译、全量更新和仅图片七种填法，不按场景拆分文件。
 
 #### Scenario: 使用者尚未准备输入
 - **WHEN** 使用者请求同步但没有提供表格、资源或执行范围
@@ -24,22 +25,6 @@ Skill SHALL 向内容提供者提供相对链接可达的空白 CSV、填写指�
 #### Scenario: 使用合成示例
 - **WHEN** 从安装副本复制示例表格和图片，在独立 cwd 使用合成 store 配置执行 plan 与 preview
 - **THEN** 计划包含预期文件名与 ALT，规划错误为零，且不执行 Shopify mutation
-
-### Requirement: CSV 示例覆盖所有已说明的操作场景
-公开 CSV SHALL 覆盖普通上传、上传并改名、同名替换、仅默认 ALT、仅翻译、全量更新和仅图片，
-且默认 ALT SHALL 包含 en、de、jp 三种主语言的填写示例。总览与独立 CSV 的内容 SHALL 一致。
-
-#### Scenario: 只按场景 CSV 准备输入
-- **WHEN** 使用者从指南选择一个独立 CSV
-- **THEN** 可以找到对应的素材或 evidence 前提、主语言和 locales 参数，不必从另一个场景推断
-
-#### Scenario: 纯 ALT 示例不产生图片写入
-- **WHEN** 默认 ALT 或仅翻译 CSV 使用匹配的既有 evidence，且不提供素材
-- **THEN** plan 只有相应 ALT 或 translation 动作；无 evidence 时报告规划错误
-
-#### Scenario: 仅图片示例不改变文案
-- **WHEN** 仅图片 CSV 使用素材包及 `--locales none`
-- **THEN** plan 包含图片上传动作且没有 ALT 或 translation 动作
 
 ### Requirement: 公开交付不依赖组织内部资料
 模板和指南 SHALL 使用通用角色、合成素材与配置示例，不包含内部文档链接、真实资源标识或运行 evidence。

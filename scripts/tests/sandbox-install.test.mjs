@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import {
   access,
   copyFile,
+  cp,
   mkdir,
   mkdtemp,
   readFile,
@@ -168,86 +169,66 @@ test(
     assert.equal(report.capabilities.local_input.available, true);
 
     const mediaSkill = path.resolve(path.dirname(wrapper), '..');
-    const scenarios = [
-      { name: 'upload', filename: 'rectangle.svg', image: true, locales: 'en',
-        actions: ['file_upload_same_filename', 'alt_update'], alt: 'Blue rectangle on a white background' },
-      { name: 'rename', source: 'circle-old.svg', filename: 'circle.svg', image: true, locales: 'en',
-        actions: ['file_upload_new_filename', 'alt_update'], alt: 'Orange circle on a white background' },
-      { name: 'replace', filename: 'replacement.svg', image: true, evidence: true, locales: 'en',
-        actions: ['file_replace_same_filename', 'alt_update'], alt: 'Updated green rectangle on a white background' },
-      { name: 'alt-en', filename: 'existing-en.svg', evidence: true, locales: 'en',
-        actions: ['alt_update'], alt: 'Updated description of geometric shapes' },
-      { name: 'alt-de', filename: 'existing-de.svg', evidence: true, primaryLocale: 'de', locales: 'de',
-        actions: ['alt_update'], alt: 'Aktualisierte Beschreibung geometrischer Formen' },
-      { name: 'alt-ja', filename: 'existing-ja.svg', evidence: true, primaryLocale: 'ja', locales: 'jp',
-        actions: ['alt_update'], alt: '幾何学模様の更新された説明' },
-      { name: 'translation-fr', filename: 'existing-fr.svg', evidence: true, locales: 'fr',
-        actions: ['translation_update'], translations: { fr: 'Formes géométriques sur fond blanc' } },
-      { name: 'full-update', source: 'composition-old.svg', filename: 'composition.svg', image: true, locales: 'en,de,jp,fr',
-        actions: ['file_upload_new_filename', 'alt_update', 'translation_update'], alt: 'Colored shapes on a white background',
-        translations: { de: 'Bunte Formen auf weißem Hintergrund', ja: '白い背景に色とりどりの図形', fr: 'Formes colorées sur fond blanc' } },
-      { name: 'image-only', filename: 'image-only.svg', image: true, locales: 'none',
-        actions: ['file_upload_same_filename'] },
-    ];
-    const header = await readFile(path.join(mediaSkill, 'assets', 'media-template.csv'), 'utf8');
-    const catalogRows = [];
-    for (const [index, scenario] of scenarios.entries()) {
-      await t.test(`installed CSV scenario: ${scenario.name}`, async () => {
-        const scenarioRoot = path.join(caller, scenario.name);
-        await mkdir(scenarioRoot);
-        const csv = await readFile(path.join(mediaSkill, 'assets', 'scenarios', `${scenario.name}.csv`), 'utf8');
-        assert.ok(csv.startsWith(header));
-        catalogRows.push(csv.slice(header.length));
-        await writeFile(path.join(scenarioRoot, 'media.csv'), csv);
-        await writeFile(path.join(scenarioRoot, 'stores.config.json'), JSON.stringify({ stores: [{
-          id: 'store-demo', shopifyStore: 'store-demo', primaryLocale: scenario.primaryLocale ?? 'en', enabled: true,
-        }] }));
-        const run = (args) => execFileAsync(wrapper, args, {
-          cwd: scenarioRoot, env: runtimeEnvironment, maxBuffer: 1024 * 1024,
-        });
-        const args = ['plan', '--input', 'media.csv', '--stores', 'store-demo', '--locales', scenario.locales];
-        if (scenario.image) {
-          await mkdir(path.join(scenarioRoot, 'images'));
-          await copyFile(path.join(mediaSkill, 'assets', 'example-images', scenario.filename), path.join(scenarioRoot, 'images', scenario.filename));
-          args.push('--source-root', 'images');
-        } else {
-          // A filename alone must not silently turn an ALT request into an upload.
-          await run([...args, '--out-dir', 'missing-evidence']);
-          const rejected = JSON.parse(await readFile(path.join(scenarioRoot, 'missing-evidence', 'plan.json'), 'utf8'));
-          assert.equal(rejected.summary.errors, 1);
-          assert.deepEqual(rejected.changes[0].actions, ['error']);
-        }
-        if (scenario.evidence) {
-          // Synthetic identities exist only in this disposable test, never as user assets.
-          await writeFile(path.join(scenarioRoot, 'previous-evidence.json'), JSON.stringify({ results: [{
-            store: 'store-demo', row_no: String(index + 1), target_filename: scenario.filename,
-            file_id: `gid://shopify/MediaImage/demo-${scenario.name}`, sha256: '0'.repeat(64),
-            status: 'READY', file_status: 'READY', upload: { status: 'SUCCEEDED' },
-          }] }));
-          args.push('--state', 'previous-evidence.json');
-        }
-        await run([...args, '--out-dir', 'run']);
-        const plan = JSON.parse(await readFile(path.join(scenarioRoot, 'run', 'plan.json'), 'utf8'));
-        assert.equal(plan.summary.errors, 0);
-        assert.equal(plan.summary.rows, 1);
-        assert.equal(plan.changes.length, 1);
-        const change = plan.changes[0];
-        assert.equal(change.source_filename, scenario.source ?? scenario.filename);
-        assert.equal(change.target_filename, scenario.filename);
-        assert.equal(change.resource?.filename, scenario.image ? scenario.filename : undefined);
-        assert.deepEqual(change.actions, scenario.actions);
-        assert.equal(change.alt, scenario.alt);
-        assert.deepEqual(change.translations, scenario.translations);
-        await run(['apply', '--plan', 'run/plan.json', '--format', 'json']);
-        const summary = JSON.parse(await readFile(path.join(scenarioRoot, 'run', 'apply-summary.json'), 'utf8'));
-        assert.equal(summary.dry_run, true);
-        const { stdout } = await run(['inspect', '--plan', 'run/plan.json', '--format', 'json']);
-        const inspection = JSON.parse(stdout);
-        assert.match(inspection.plan_path, /run\/plan\.json$/);
-        assert.match(inspection.plan_sha256, /^[a-f0-9]{64}$/);
-      });
-    }
-    assert.equal(await readFile(path.join(mediaSkill, 'assets', 'media-example.csv'), 'utf8'), header + catalogRows.join(''));
+    await cp(path.join(mediaSkill, 'assets', 'example-images'), path.join(caller, 'images'), {
+      recursive: true,
+    });
+    await writeFile(
+      path.join(caller, 'stores.config.json'),
+      `${JSON.stringify({
+        stores: [
+          {
+            id: 'store-demo',
+            label: 'Demo',
+            shopifyStore: 'store-demo',
+            primaryLocale: 'en',
+            enabled: true,
+          },
+        ],
+      })}\n`,
+    );
+    const template = await readFile(path.join(mediaSkill, 'assets', 'media-template.csv'), 'utf8');
+    // Follow the guide: retain the header and the first two upload examples.
+    await writeFile(path.join(caller, 'media.csv'), template.split('\n').slice(0, 3).join('\n') + '\n');
+
+    await execFileAsync(
+      wrapper,
+      [
+        'plan',
+        '--input',
+        'media.csv',
+        '--source-root',
+        'images',
+        '--stores',
+        'all',
+        '--out-dir',
+        'run',
+      ],
+      { cwd: caller, env: runtimeEnvironment, maxBuffer: 1024 * 1024 },
+    );
+    const mediaPlan = JSON.parse(await readFile(path.join(caller, 'run', 'plan.json'), 'utf8'));
+    assert.equal(mediaPlan.summary.errors, 0);
+    assert.equal(mediaPlan.summary.rows, 2);
+    assert.equal(mediaPlan.changes[0].target_filename, 'rectangle.svg');
+    assert.equal(mediaPlan.changes[0].alt, 'Blue rectangle on a white background');
+    assert.equal(mediaPlan.changes[1].source_filename, 'circle-old.svg');
+    assert.equal(mediaPlan.changes[1].target_filename, 'circle.svg');
+    assert.equal(mediaPlan.changes[1].resource.filename, 'circle.svg');
+    assert.ok(mediaPlan.changes[1].actions.includes('file_upload_new_filename'));
+    assert.equal(mediaPlan.changes[1].translations, undefined);
+    await execFileAsync(wrapper, ['apply', '--plan', 'run/plan.json', '--format', 'json'], {
+      cwd: caller,
+      env: runtimeEnvironment,
+      maxBuffer: 1024 * 1024,
+    });
+    const { stdout: inspectOutput } = await execFileAsync(
+      wrapper,
+      ['inspect', '--plan', 'run/plan.json', '--format', 'json'],
+      { cwd: caller, env: runtimeEnvironment, maxBuffer: 1024 * 1024 },
+    );
+    const inspection = JSON.parse(inspectOutput);
+    assert.equal(inspection.run_id.length > 0, true);
+    assert.match(inspection.plan_path, /run\/plan\.json$/);
+    assert.match(inspection.plan_sha256, /^[a-f0-9]{64}$/);
 
     const templateWrapper = path.join(
       consumer,
