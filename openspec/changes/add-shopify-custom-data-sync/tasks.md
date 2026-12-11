@@ -54,9 +54,9 @@
 
 ## 6. 本次 GitHub 交付
 
-- [ ] push 本任务分支，创建中文 Draft PR 并关联聊天。
-- [ ] 验证公开 feature ref 包含 Skill，从 GitHub copy-install 后做离线演练。
-- [ ] 检查 PR 合并能力与 CI，修复本次引入的问题。
+- [x] push 本任务分支，创建中文 Draft PR 并关联聊天。
+- [x] 验证公开 feature ref 包含 Skill，从 GitHub copy-install 后做离线演练。
+- [x] 检查 PR 合并能力与 CI，修复本次引入的问题。
 
 ## 7. 不属于本轮授权的证据
 
@@ -80,3 +80,20 @@
 - 带运行时私有 denylist 的公开扫描、4 个 JSON fixtures、相对文档链接、staged diff 检查：通过。
 - 最终安全复核：输入/身份、网络凭据边界、unknown/锁、恢复及 CLI 范围无新增阻断问题。
 - 实施取舍：每个 mutation 一项，优先清晰的 intent/accepted/readback 归因；不作性能声明。
+
+## GitHub 验收记录（2026-12-11）
+
+- 以 GitHub 用户 JulCyan 推送 `codex/custom-data-sync`，创建 [Draft PR #6](https://github.com/JulCyan/agent-skills/pull/6)，目标 `main`；未 merge。
+- GitHub 安装验证对应实现提交 `60f1bf82e8dcb2c25bfe1b35628e74875f82359c`；安装前后
+  `ls-remote` 均确认任务分支保持该提交。
+- 实际命令：`npx --yes skills@1.5.21 add 'https://github.com/JulCyan/agent-skills#codex/custom-data-sync' --skill shopify-custom-data-sync --copy --agent codex --yes`。
+- 在可再生临时 consumer 安装，不修改真实消费项目或全局 Skills。锁记录 sourceType=github，
+  `verify-installed-skill` 为 MATCH；安装内容 hash 为
+  `514a799df68589c5f0165f4c740422a3d6ea7abc7909541ea52d04b0592037cf`。
+- 外部 cwd 混合双店 plan 产生 4 个 operation；inspect hash 一致；snapshot execute 返回
+  BLOCKED/exit 3；Windows-only recipe 仅更改指定文件名版本，目录/query/fragment 保留。
+- 初次尝试 `tree/<commit-sha>` 被 Skills CLI 的 branch clone 机制拒绝；已按工具实际支持的
+  fragment branch ref 验证，不宣称该 CLI 能直接按原始 commit SHA 安装。
+- PR mergeability 检查无冲突；实现提交的 [CI #16](https://github.com/JulCyan/agent-skills/actions/runs/48758068312)
+  已 completed/success（Ubuntu、Go 1.25.1、完整 npm test）。
+- 此远端证据在首次 push 后取得，以独立文档提交补录；产品 Skill 内容不再变化。

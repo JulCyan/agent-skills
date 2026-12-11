@@ -30,6 +30,16 @@ npx skills add JulCyan/agent-skills --skill theme-template-sync --copy
 npx skills add JulCyan/agent-skills --skill web-performance-lab --copy
 ```
 
+Try the Custom Data Skill from its review branch before it merges:
+
+```bash
+npx skills@1.5.21 add 'https://github.com/JulCyan/agent-skills#codex/custom-data-sync' --skill shopify-custom-data-sync --copy
+```
+
+This branch installation has been tested; the default-branch command becomes
+available after merge. The pinned Skills CLI clones branch/tag refs and cannot
+install a raw commit SHA through its `tree/<ref>` syntax.
+
 List the Skills exposed by the repository:
 
 ```bash
