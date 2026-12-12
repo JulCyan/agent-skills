@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "metafields": [
+    {
+      "id": "care",
+      "owner": {
+        "kind": "product",
+        "handle": "mug"
+      },
+      "namespace": "custom",
+      "key": "care",
+      "type": "single_line_text_field",
+      "value": "Hand wash"
+    }
+  ],
+  "metaobjects": [
+    {
+      "id": "faq",
+      "type": "faq",
+      "handle": "shipping",
+      "fields": {
+        "answer": {
+          "type": "multi_line_text_field",
+          "value": "Ships in two days."
+        }
+      }
+    }
+  ]
+}

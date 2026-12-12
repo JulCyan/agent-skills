@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "stores": [
+    {
+      "id": "store-a",
+      "shopifyStore": "example-a",
+      "enabled": true,
+      "apiVersion": "2026-10",
+      "auth": {
+        "accessTokenEnv": "CUSTOM_DATA_TOKEN_A"
+      }
+    },
+    {
+      "id": "store-b",
+      "shopifyStore": "example-b",
+      "enabled": true,
+      "apiVersion": "2026-10",
+      "auth": {
+        "accessTokenEnv": "CUSTOM_DATA_TOKEN_B"
+      }
+    }
+  ]
+}

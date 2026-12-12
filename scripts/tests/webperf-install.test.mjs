@@ -75,10 +75,12 @@ test('repository declares explicit validation entrypoints for all product CLIs',
       'test:go:media-sync': manifest.scripts['test:go:media-sync'],
       'test:go:theme-template-sync': manifest.scripts['test:go:theme-template-sync'],
       'test:go:webperf': manifest.scripts['test:go:webperf'],
+      'test:go:custom-data-sync': manifest.scripts['test:go:custom-data-sync'],
       'test:shell:media-sync': manifest.scripts['test:shell:media-sync'],
       'test:shell:theme-template-sync':
         manifest.scripts['test:shell:theme-template-sync'],
       'test:shell:webperf': manifest.scripts['test:shell:webperf'],
+      'test:shell:custom-data-sync': manifest.scripts['test:shell:custom-data-sync'],
       'test:go': manifest.scripts['test:go'],
       'test:shell': manifest.scripts['test:shell'],
     },
@@ -89,15 +91,18 @@ test('repository declares explicit validation entrypoints for all product CLIs',
         'cd skills/theme-template-sync/scripts/template-sync-go && go test ./...',
       'test:go:webperf':
         'cd skills/web-performance-lab/scripts/webperf-go && go test ./...',
+      'test:go:custom-data-sync':
+        'cd skills/shopify-custom-data-sync/scripts/custom-data-sync-go && go test ./...',
       'test:shell:media-sync':
         'sh -n skills/shopify-media-sync/scripts/shopify-media-sync.sh',
       'test:shell:theme-template-sync':
         'sh -n skills/theme-template-sync/scripts/theme-template-sync.sh',
       'test:shell:webperf': 'sh -n skills/web-performance-lab/scripts/webperf',
+      'test:shell:custom-data-sync': 'sh -n skills/shopify-custom-data-sync/scripts/custom-data-sync.sh',
       'test:go':
-        'npm run test:go:media-sync && npm run test:go:theme-template-sync && npm run test:go:webperf',
+        'npm run test:go:media-sync && npm run test:go:theme-template-sync && npm run test:go:webperf && npm run test:go:custom-data-sync',
       'test:shell':
-        'npm run test:shell:media-sync && npm run test:shell:theme-template-sync && npm run test:shell:webperf',
+        'npm run test:shell:media-sync && npm run test:shell:theme-template-sync && npm run test:shell:webperf && npm run test:shell:custom-data-sync',
     },
   );
 });
@@ -165,8 +170,8 @@ test(
       },
     );
     const installOutput = `${installStdout}\n${installStderr}`;
-    assert.match(installOutput, /Found 3 skills\b/);
-    assert.match(installOutput, /Installed 3 skills\b/);
+    assert.match(installOutput, /Found 4 skills\b/);
+    assert.match(installOutput, /Installed 4 skills\b/);
     assert.match(installOutput, /\bshopify-media-sync\b/);
     assert.match(installOutput, /\btheme-template-sync\b/);
     assert.match(installOutput, /\bweb-performance-lab\b/);

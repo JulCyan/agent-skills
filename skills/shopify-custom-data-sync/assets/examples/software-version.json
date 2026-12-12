@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "recipe": [
+    {
+      "id": "stable-windows",
+      "channel": "stable",
+      "platform": "windows",
+      "owner": {
+        "kind": "shop"
+      },
+      "namespace": "downloads",
+      "key": "stable_windows",
+      "type": "url",
+      "versionPattern": "^\\d+\\.\\d+\\.\\d+$",
+      "filenamePattern": "^App-(?P<version>\\d+\\.\\d+\\.\\d+)\\.exe$"
+    },
+    {
+      "id": "stable-macos",
+      "channel": "stable",
+      "platform": "macos",
+      "owner": {
+        "kind": "shop"
+      },
+      "namespace": "downloads",
+      "key": "stable_macos",
+      "type": "url",
+      "versionPattern": "^\\d+\\.\\d+\\.\\d+$",
+      "filenamePattern": "^App-(?P<version>\\d+\\.\\d+\\.\\d+)\\.dmg$"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shopify Custom Data Sync"
+  short_description: "Plan, apply and verify Shopify metafields and metaobjects"
+  default_prompt: "Use $shopify-custom-data-sync to plan and safely execute a scoped Shopify Custom Data synchronization."
