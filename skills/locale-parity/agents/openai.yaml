@@ -1,0 +1,4 @@
+interface:
+  display_name: "Locale Parity"
+  short_description: "Check JSON translation keys and placeholder counts"
+  default_prompt: "Use $locale-parity to check the specified local translation JSON files for missing keys, empty text, and placeholder differences without editing them."
