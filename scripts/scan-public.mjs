@@ -18,13 +18,13 @@ const credentialPatterns = [
 ];
 
 const personalPathPatterns = [
-  new RegExp(['/', 'Users', '/[^/\\s]+/'].join(''), 'g'),
+  new RegExp(['/', '(?:Users|home)', '/[^/\\s]+/'].join(''), 'g'),
   new RegExp(['[A-Za-z]:\\\\', 'Users', '\\\\[^\\\\\\s]+\\\\'].join(''), 'g'),
 ];
 
 const targetIDPatterns = [
-  /(?:preview_theme_id|theme[_-]?id|store[_-]?id)\s*[=:]\s*["']?\d{10,}/gi,
-  /gid:\/\/shopify\/(?:Product|MediaImage|Video|GenericFile)\/\d{8,}/g,
+  /(?:preview_theme_id|theme[_-]?id|store[_-]?id)["']?\s*[=:]\s*["']?\d{10,}/gi,
+  /gid:\/\/shopify\/[A-Za-z][A-Za-z0-9]*\/\d{8,}/g,
 ];
 
 const internalEvidencePatterns = [
@@ -88,6 +88,9 @@ function isSensitiveFilename(relativePath) {
   if (base.startsWith('.env') && base !== '.env.example') {
     return true;
   }
+  if (/^(?:id_(?:rsa|ed25519|ecdsa|dsa)|\.netrc|\.npmrc)$|\.(?:pem|p12|pfx|key)$/i.test(base)) {
+    return true;
+  }
   return /(?:^|[._-])(?:credentials?|secrets?|private[-_]?key)(?:[._-]|$)/i.test(base);
 }
 
@@ -146,11 +149,10 @@ function scanProjectSkillLock(relativePath, body, findings) {
 
 function scanBody(relativePath, body, policy, forbiddenTokens, findings) {
   const normalizedBody = body.normalize('NFKC').toLowerCase();
-  const normalizedPath = relativePath.normalize('NFKC').toLowerCase();
   const forbidden = forbiddenTokens
     .map((value) => value.normalize('NFKC').toLowerCase())
     .filter(Boolean);
-  if (forbidden.some((value) => normalizedBody.includes(value) || normalizedPath.includes(value))) {
+  if (forbidden.some((value) => normalizedBody.includes(value))) {
     addFinding(findings, relativePath, 'operator-forbidden-token');
   }
 
@@ -178,22 +180,28 @@ function scanBody(relativePath, body, policy, forbiddenTokens, findings) {
   scanProjectSkillLock(relativePath, body, findings);
 }
 
+// Classify the path before opening the file or asking Git for its contents.
+// A path that triggers a rule must never become the label of a finding.
+function blockedPath(relativePath, policy, forbiddenTokens, findings) {
+  const candidate = relativePath.split(path.sep).join('/').normalize('NFKC');
+  const matches = [];
+  scanBody('<redacted>', candidate, policy, forbiddenTokens, matches);
+  if (isSensitiveFilename(candidate)) {
+    addFinding(matches, '<redacted>', 'forbidden-sensitive-file');
+  }
+  if (/(?:^|\/)\.(?:runtime|codex|superpowers)\//i.test(candidate)) {
+    addFinding(matches, '<redacted>', 'internal-evidence-path');
+  }
+  for (const match of matches) {
+    addFinding(findings, match.path, match.rule);
+  }
+  return matches.length > 0;
+}
+
 function scanEntry(relativePath, buffer, policy, forbiddenTokens, findings) {
-  if (isSensitiveFilename(relativePath)) {
-    addFinding(findings, relativePath, 'forbidden-sensitive-file');
-    return;
+  if (!looksBinary(buffer)) {
+    scanBody(relativePath, buffer.toString('utf8'), policy, forbiddenTokens, findings);
   }
-  if (looksBinary(buffer)) {
-    const normalizedPath = relativePath.normalize('NFKC').toLowerCase();
-    const matchesPath = forbiddenTokens.some((value) =>
-      normalizedPath.includes(value.normalize('NFKC').toLowerCase()),
-    );
-    if (matchesPath) {
-      addFinding(findings, relativePath, 'operator-forbidden-token');
-    }
-    return;
-  }
-  scanBody(relativePath, buffer.toString('utf8'), policy, forbiddenTokens, findings);
 }
 
 function parseForbiddenTokens(value) {
@@ -213,6 +221,9 @@ export async function scanPaths(root, policy, options = {}) {
   const findings = [];
 
   for (const relativePath of files.sort()) {
+    if (blockedPath(relativePath, policy, forbiddenTokens, findings)) {
+      continue;
+    }
     const buffer = await readFile(path.join(absoluteRoot, relativePath));
     scanEntry(relativePath, buffer, policy, forbiddenTokens, findings);
   }
@@ -254,6 +265,9 @@ export async function scanGitIndex(root, policy, options = {}) {
     if (!/^[a-f0-9]{40,64}$/u.test(objectID ?? '')) {
       continue;
     }
+    if (blockedPath(relativePath, policy, forbiddenTokens, findings)) {
+      continue;
+    }
     const { stdout: buffer } = await execFileAsync('git', ['cat-file', 'blob', objectID], {
       cwd: absoluteRoot,
       encoding: 'buffer',
@@ -291,7 +305,7 @@ export async function scanGitMetadata(root, policy, options = {}) {
 }
 
 function sanitizeSSHRemoteSyntax(body) {
-  return body.replace(/\b[A-Za-z0-9._-]+@([A-Za-z0-9.-]+):/gu, 'ssh://$1/');
+  return body.replace(/\bgit@([A-Za-z0-9.-]+):(?=[^\s"']+\/)/gu, 'ssh://$1/');
 }
 
 export function scanMetadataText(label, body, policy, forbiddenTokens = []) {
@@ -345,5 +359,11 @@ async function main() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  await main();
+  try {
+    await main();
+  } catch {
+    // Filesystem errors may contain the very paths that the scan must hide.
+    process.stderr.write(JSON.stringify({ status: 'BLOCKED', reason: 'scan-incomplete' }) + '\n');
+    process.exitCode = 1;
+  }
 }

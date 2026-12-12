@@ -28,6 +28,13 @@ Use synthetic fixtures. Do not include credentials, environment files, real
 store data, customer data, personal absolute paths, operational artifacts, or
 organization-specific identifiers.
 
+When extracting a workflow, describe the user problem and observable behavior.
+Build the smallest synthetic example that demonstrates it. Review staged paths,
+the complete diff, commit metadata and PR text for source-project names, links,
+transcripts and copied logs. Keep private material out of **every** commit.
+Removing it in a later commit leaves it in history. Review binary assets
+manually because the scanner checks their paths only.
+
 Performance fixtures use synthetic `example.test` targets. Real target URLs,
 raw browser reports, and collected evidence bundles stay outside Git.
 

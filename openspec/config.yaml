@@ -25,6 +25,6 @@ rules:
 operations:
   apply:
     guidance:
-      - 只在 codex/add-shopify-media-sync worktree 修改文件。
+      - 只在当前 change 对应的隔离 worktree 修改文件。
       - main 工作区保持只读。
       - push、merge、Release 和 Shopify 写入需要独立授权。
