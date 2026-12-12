@@ -19,7 +19,7 @@ OpenSpec 1.7.0、Skills CLI 1.5.21。
 
 - [x] 所有自动化测试只使用合成 fixture、fake adapter 或 fake Shopify CLI；不得读取
   `.env`、token、cookie、凭据或调用真实 Shopify。
-- [x] 不修改或安装到任何消费项目，不让新 Skill 依赖旧业务来源项目。
+- [x] 验证安装单元自包含，不修改现有消费项目。
 - [x] 不实现 theme create/duplicate、Live target override、Publish、隐式 target、任意
   JSON Pointer 或 Git 代码同步。
 - [x] 每项行为先写失败测试，再写最小实现；实现阶段保留可复查的 RED/GREEN 命令证据。
@@ -404,23 +404,12 @@ type PreviewBinding struct {
   `python3 <skill-creator-dir>/scripts/quick_validate.py skills/theme-template-sync`
   与三个 Node 安装/discovery/launcher tests，确认 GREEN。
 
-## 10. 迁移审计、全量验证与本地提交
+## 10. 范围与验收
 
-### Files
-
-- Modify: `openspec/changes/add-theme-template-sync/tasks.md`
-- Inspect only in the user-provided legacy source project:
-  - `scripts/ops/sync-page.js`
-  - `scripts/ops/lib/sync-page-core.js`
-  - `scripts/ops/lib/page-json.js`
-  - 同目录 audit/config/tests/callers
-
-### Steps
-
-- [x] 对照迁移审计表确认直接迁移：template/page alias、前导 comment、Section replacement、
-  source-predecessor order、stable diff/hash、removed gate、dry-run/execute、跨店/跨主题。
-- [x] 确认移除耦合：golden/all/exclude、真实 store/theme config、dotenv/secret helper、
-  staging duplicate、Liquid/media/Git sync、业务 tmp/backup/log、shell command strings。
+- [x] 核对模板键与 page 兼容参数、前导注释、Section 替换及排序、稳定 diff/hash、
+  删除保护、预览与显式执行、同店跨主题与跨店场景。
+- [x] 确认不隐式选择店铺、复制主题、读取凭据文件、同步 Liquid 或媒体，
+  不通过拼接 shell 字符串调用外部命令。
 - [x] 用合成 fixture 运行 `go test -count=1 -race ./...` 和 `go vet ./...`（新 module），
   再对旧 module 运行既有 `go test ./...`，不得把 baseline 失败误报为本 change 成功。
 - [x] 运行 `sh -n` 三个 wrapper、skill validator、Node tests、公开内容扫描、

@@ -4,17 +4,16 @@
 
 AI agent 需要一项可安装、可审计的 Shopify JSON template 同步能力，以便在明确的
 source store/theme 与一个或多个 target store/theme 之间，同步完整 template、单个
-Section，或受控字段 `sections.<sectionKey>.custom_css`。现有业务项目中的 Node.js
-实现已经验证了主要同步语义，但依赖项目内店铺配置、主题生命周期与运行目录，不能作为
-独立 Skill 安装。
+Section，或受控字段 `sections.<sectionKey>.custom_css`。同步时需要保留范围外的内容，
+在写入前确认目标身份、变更范围和删除项，并在每次写入后核对远端结果。
 
 ## What Changes
 
 - 新增可安装的 `theme-template-sync` 产品 Skill。
 - 在 Skill 内提供自包含的 Go 确定性执行器、Shopify CLI adapter、fake adapter、
   合成 fixtures 与测试。
-- 将旧 Node.js 实现中已验证的 JSONC 解析、Section 替换、order 定位、稳定 diff、
-  removed gate、dry-run/execute 和跨店跨主题语义迁移为通用 template 能力。
+- 支持 JSONC 解析、Section 替换、order 定位、稳定 diff、删除保护、
+  只读预览、显式执行和跨店跨主题同步。
 - 新增字段级 `custom_css` allowlist，不开放任意 JSON Pointer 或任意字段写入。
 - 新增多目标全量只读 preflight、串行写入、即时 canonical readback、运行 evidence 与
   明确的终态契约。
@@ -33,9 +32,7 @@ Section，或受控字段 `sections.<sectionKey>.custom_css`。现有业务项�
 
 ## Non-goals
 
-- 修改或安装到任何消费项目，或继续补消费侧尚未接通远端 adapter 的 Go `sync-page`。
-- 依赖旧业务来源项目才能运行，或迁移其中的店铺身份、theme ID、密钥、
-  `.env`、公司配置与真实 evidence。
+- 修改消费项目或要求消费项目提供专有脚本、预置店铺配置或运行记录。
 - 自动创建主题或 template、自动选择 Live theme、写入 Live theme、Publish，或默认
   扩散到全部店铺。
 - 同步 Git 跟踪代码；Admin JSON 与 Git 代码仍是两条独立链路。
