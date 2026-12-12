@@ -16,7 +16,7 @@ test('custom data copied Skill plans mixed resources outside provider and cannot
   await cp(path.join(root, 'skills/shopify-custom-data-sync'), skill, { recursive: true });
   const wrapper = path.join(skill, 'scripts/custom-data-sync.sh');
   const examples = path.join(skill, 'assets/examples');
-  const env = { ...process.env, CUSTOM_DATA_SYNC_BINARY: '', GOFLAGS: '-invalid-inherited', GOWORK: '/invalid/workspace' };
+  const env = { ...process.env, CUSTOM_DATA_SYNC_BINARY: '', GOFLAGS: '-invalid-inherited', GOWORK: '/invalid/workspace', GOOS: 'invalid-target' };
   const options = { cwd: tmp, env };
   const { stdout } = await exec(wrapper, ['plan', '--input', path.join(examples, 'desired.json'),
     '--snapshot', path.join(examples, 'snapshot.json'), '--stores-config', path.join(examples, 'stores.json'),

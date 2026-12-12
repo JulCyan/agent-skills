@@ -38,6 +38,24 @@ The consumer project owns the generated `skills-lock.json`. This provider
 repository intentionally does not commit a root lockfile because it publishes
 Skills rather than consuming them.
 
+## First run without a store or browser
+
+After a project copy install, try the command for your Skill from the project
+root. If your agent uses a different installation directory, adjust the path.
+All four checks use a POSIX shell and the bundled source requires Go 1.25.1+.
+The media launcher also needs Node.js 20.19+ and webperf needs Node.js 22.19+.
+
+| What you want to check | Local command | Next step |
+| --- | --- | --- |
+| Product fields and reusable content | `.agents/skills/shopify-custom-data-sync/scripts/custom-data-sync.sh --help` | [Plan two sample changes offline](skills/shopify-custom-data-sync/SKILL.md) |
+| Files and translated image text | `.agents/skills/shopify-media-sync/scripts/shopify-media-sync.sh --help` | [Preview the first two sample rows](skills/shopify-media-sync/references/input-guide.md#本地练习与正式交付) |
+| A theme template, section or CSS field | `.agents/skills/theme-template-sync/scripts/theme-template-sync.sh --help` | [Identify the source and targets](skills/theme-template-sync/SKILL.md) before any remote reads |
+| Repeatable web performance measurements | `.agents/skills/web-performance-lab/scripts/webperf --json profiles list` | [Choose a profile](skills/web-performance-lab/references/measurement-protocol.md) before engine setup |
+
+If a launcher reports `NEEDS_SETUP`, check its reason and the
+[local dependencies](docs/dependencies.md). A successful local check leaves
+remote credentials, engine installation and publication unverified.
+
 ## Runtime
 
 ### `shopify-media-sync`

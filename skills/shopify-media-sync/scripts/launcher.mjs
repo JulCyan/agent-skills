@@ -11,6 +11,7 @@ import {
   readFile,
   realpath,
   rm,
+  stat,
   writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
@@ -64,14 +65,30 @@ export async function sha256File(filePath) {
 async function defaultPathExists(candidate) {
   try {
     await access(candidate, executableAccess);
-    return true;
+    return (await stat(candidate)).isFile();
   } catch {
     return false;
   }
 }
 
+function goEnvironment() {
+  const env = { ...process.env };
+  for (const key of ['GOOS', 'GOARCH', 'GOEXPERIMENT', 'GOAMD64', 'GOARM', 'GOARM64', 'GO386', 'GOTMPDIR']) {
+    delete env[key];
+  }
+  return {
+    ...env,
+    GOENV: 'off',
+    GOFLAGS: '',
+    GOWORK: 'off',
+    GOTOOLCHAIN: 'local',
+    CGO_ENABLED: '0',
+    GOPROXY: 'off',
+  };
+}
+
 async function defaultCommandExists(command) {
-  const result = spawnSync(command, ['version'], { stdio: 'ignore' });
+  const result = spawnSync(command, ['version'], { env: goEnvironment(), stdio: 'ignore' });
   return result.status === 0;
 }
 
@@ -144,7 +161,7 @@ export async function resolveExecutor(options) {
   if (env.SHOPIFY_MEDIA_SYNC_BINARY) {
     const explicitPath = path.resolve(env.SHOPIFY_MEDIA_SYNC_BINARY);
     if (!(await pathExists(explicitPath))) {
-      throw new Error('SHOPIFY_MEDIA_SYNC_BINARY is not executable');
+      return { kind: 'unavailable', reason: 'trusted-binary-not-executable' };
     }
     return { kind: 'binary', path: explicitPath, source: 'explicit' };
   }
@@ -224,7 +241,7 @@ async function buildSourceExecutor({ scriptDir, cacheRoot }) {
     const result = await spawnAndWait(
       'go',
       ['build', '-trimpath', '-buildvcs=false', '-o', temporary, './cmd/shopify-media-sync'],
-      { cwd: moduleRoot },
+      { cwd: moduleRoot, env: goEnvironment(), stdio: 'ignore' },
     );
     if (result.code !== 0) {
       throw new Error(`go build failed with exit ${result.code ?? result.signal}`);
@@ -239,6 +256,11 @@ async function buildSourceExecutor({ scriptDir, cacheRoot }) {
 }
 
 function printUnavailable(reason) {
+  const actions = {
+    'trusted-binary-not-executable': 'Check the file and execute permission of SHOPIFY_MEDIA_SYNC_BINARY.',
+    'bundled-go-build-failed': 'Check Go 1.25.1 or newer and write access to the local build cache.',
+    'executor-resolution-failed': 'Verify the installed Skill, runtime manifest and cached executor integrity.',
+  };
   const report = {
     schema_version: 1,
     command: 'launcher',
@@ -250,7 +272,7 @@ function printUnavailable(reason) {
     },
     reason,
     next_action:
-      'use an approved published Skill release, set SHOPIFY_MEDIA_SYNC_BINARY to a trusted executor, or install the Go toolchain for source fallback',
+      actions[reason] ?? 'Install Go 1.25.1 or newer or set SHOPIFY_MEDIA_SYNC_BINARY to a trusted executable file.',
   };
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 }
@@ -258,21 +280,34 @@ function printUnavailable(reason) {
 async function main() {
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
   const manifestPath = path.resolve(scriptDir, '..', 'runtime.json');
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  const resolved = await resolveExecutor({ manifest });
+  let resolved;
+  try {
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    resolved = await resolveExecutor({ manifest });
+  } catch {
+    printUnavailable('executor-resolution-failed');
+    process.exitCode = 2;
+    return;
+  }
   if (resolved.kind === 'unavailable') {
     printUnavailable(resolved.reason);
     process.exitCode = 2;
     return;
   }
 
-  const binaryPath =
-    resolved.kind === 'source-build'
-      ? await buildSourceExecutor({ scriptDir, cacheRoot: resolved.cacheRoot })
-      : resolved.path;
+  let binaryPath = resolved.path;
+  if (resolved.kind === 'source-build') {
+    try {
+      binaryPath = await buildSourceExecutor({ scriptDir, cacheRoot: resolved.cacheRoot });
+    } catch {
+      printUnavailable('bundled-go-build-failed');
+      process.exitCode = 2;
+      return;
+    }
+  }
   const result = await spawnAndWait(binaryPath, process.argv.slice(2), {
     cwd: process.cwd(),
-    env: process.env,
+    env: { ...process.env, MEDIA_SYNC_CALLER_CWD: process.cwd() },
   });
   if (result.signal) {
     process.kill(process.pid, result.signal);
