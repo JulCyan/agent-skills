@@ -1,0 +1,7 @@
+{
+  "library": {
+    "heading": "Your library",
+    "notice": "{{ name }}, please return {{ title }} by {{ date }}."
+  },
+  "search": "Find a book"
+}

@@ -1,0 +1,7 @@
+{
+  "search": "Buscar un libro",
+  "library": {
+    "heading": "Tu biblioteca",
+    "notice": "Devuelve {{title}} antes del {{date}}, {{name}}."
+  }
+}
