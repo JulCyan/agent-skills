@@ -1,6 +1,7 @@
 package syncer
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,6 +17,7 @@ type fakeAdapter struct {
 	writeFailure bool
 	unknown      bool
 	mismatch     bool
+	mutationID   string
 	hook         func(Operation)
 }
 
@@ -97,6 +99,9 @@ func (f *fakeAdapter) Write(_ context.Context, s Store, op Operation, fields map
 		state.Fields["value"] = Field{Type: "single_line_text_field", Value: "wrong"}
 	}
 	f.states[resourceKey(s, op.Resource)] = state
+	if f.mutationID != "" {
+		return f.mutationID, nil
+	}
 	return state.ID, nil
 }
 func mixedFixture(t *testing.T) (Config, Input, *fakeAdapter) {
@@ -143,5 +148,51 @@ func TestRecipeOnlyChangesSelectedFilename(t *testing.T) {
 	got, err := replaceVersion("https://cdn.example.com/4.1.0/App-4.1.0.exe?q=4.1.0#4.1.0", field, "4.2.0")
 	if err != nil || got != "https://cdn.example.com/4.1.0/App-4.2.0.exe?q=4.1.0#4.1.0" {
 		t.Fatalf("got %s %v", got, err)
+	}
+}
+
+func TestAllIsReserved(t *testing.T) {
+	cfg := fakeConfig()
+	cfg.Stores[0].ID = "all"
+	if _, err := SelectStores(cfg, "all"); err == nil {
+		t.Fatal("ambiguous store selector accepted")
+	}
+}
+
+func TestOnlySelectedSourceFieldsAreSaved(t *testing.T) {
+	cfg, in, f := mixedFixture(t)
+	in.Metafields = nil
+	m := &in.Metaobjects[0]
+	m.From = &Source{Store: "store-a", Type: m.Type, Handle: m.Handle}
+	m.Fields = nil
+	m.FieldKeys = []string{"answer"}
+	o := opts()
+	o.Stores = "store-b"
+	r := Resource{Kind: "metaobject", Type: m.Type, Handle: m.Handle}
+	source := f.states[resourceKey(cfg.Stores[0], r)]
+	source.Fields["note"] = Field{Type: "single_line_text_field", Value: "unselected-source-note"}
+	p, err := BuildPlan(t.Context(), cfg, in, f, o)
+	if err != nil || len(p.Blockers) > 0 || len(p.Sources) != 1 {
+		t.Fatalf("copy: %v %v", err, p.Blockers)
+	}
+	raw, err := json.Marshal(p)
+	if err != nil || bytes.Contains(raw, []byte("unselected-source-note")) || len(p.Sources[0].Snapshot.Fields) != 1 || p.Sources[0].Snapshot.Fields["answer"].Value != "Old answer" {
+		t.Fatal("source evidence must contain only selected values")
+	}
+	if p.Operations[0].Before.Fields["note"].Value != "Keep me" {
+		t.Fatal("target drift protection lost")
+	}
+
+	// Another entry can use a different selection from the same source.
+	second := *m
+	second.ID, second.Handle, second.FieldKeys = "returns", "returns", []string{"note"}
+	in.Metaobjects = append(in.Metaobjects, second)
+	target := f.states[resourceKey(cfg.Stores[1], r)]
+	r.Handle = second.Handle
+	target.ID = "gid://shopify/Metaobject/3"
+	f.states[resourceKey(cfg.Stores[1], r)] = target
+	p, err = BuildPlan(t.Context(), cfg, in, f, o)
+	if err != nil || len(p.Blockers) > 0 || len(p.Sources) != 1 || len(p.Sources[0].Snapshot.Fields) != 2 {
+		t.Fatalf("shared source: %v %v", err, p.Blockers)
 	}
 }

@@ -6,13 +6,21 @@ import (
 )
 
 func TestStrictJSONRejectsAmbiguity(t *testing.T) {
-	for _, input := range []string{`{"schemaVersion":1,"schemaVersion":2}`, `{"schemaVersion":1,"unexpected":true}`, `{"schemaVersion":1} {}`, `{"schemaVersion":1,"metafields":[{"value":{"x":1,"x":2}}]}`} {
+	for _, input := range []string{`{"schemaVersion":1,"schemaVersion":2}`, `{"schemaVersion":1,"unexpected":true}`,
+		`{"schemaVersion":1,"metafields":[{"value":"A","Value":"B"}]}`,
+		`{"SchemaVersion":1}`, `{"schemaVersion":1} {}`, `{"schemaVersion":1,"metafields":[{"value":{"x":1,"x":2}}]}`} {
 		t.Run(input, func(t *testing.T) {
 			var in Input
 			if err := Decode([]byte(input), &in); err == nil {
 				t.Fatal("ambiguous input accepted")
 			}
 		})
+	}
+}
+func TestJSONFieldKeysKeepTheirCase(t *testing.T) {
+	var in Input
+	if err := Decode([]byte(`{"schemaVersion":1,"metafields":[{"value":{"a":1,"A":2}}]}`), &in); err != nil {
+		t.Fatal(err)
 	}
 }
 func TestTypedValuesKeepPrecisionAndRejectCoercion(t *testing.T) {

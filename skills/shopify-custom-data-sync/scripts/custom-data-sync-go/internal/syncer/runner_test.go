@@ -37,7 +37,7 @@ func TestPreviewExecuteReadbackAndReplay(t *testing.T) {
 	if err != nil || result.Status != "SUCCEEDED" || f.writes != 4 {
 		t.Fatalf("execute %v %+v", err, result)
 	}
-	result, err = Readback(t.Context(), p, f)
+	result, err = Readback(t.Context(), p, Receipt{Operations: result.Outcomes}, f)
 	if err != nil || result.Status != "OBSERVED_MATCH" {
 		t.Fatalf("readback %v %+v", err, result)
 	}

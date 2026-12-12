@@ -9,7 +9,7 @@
 的审计和单向同步；不承担整个店铺的数据复制。第一版 description 只声明已实现的
 metafield values、metaobject entries 与 definition 兼容审计，不宣称能同步 definitions。
 
-保留旧工具可理解的命令和参数，但将三个责任分开：
+产品分为三个部分。
 
 1. **Skill**：理解请求，确认商家已授权的身份/店铺/资源范围，准备输入，解释差异与结果。
 2. **Go CLI**：确定地解析、校验、计划、执行、回读和保存运行记录。
@@ -114,14 +114,14 @@ schema 差异，不自行建定义。商家定义由商家管理；app-owned 定
 }
 ```
 
-清单不包含隐式全店选择。`--stores` 必填，可列出 ID 或显式 `all`；`all` 仅展开当时
+清单不包含隐式全店选择。`--stores` 必填，可列出 ID 或显式 `all`；`all` 不能用作店铺 ID，仅展开当时
 enabled 店铺并冻结，后续 apply 不重新展开。disabled 店铺不得被默认带入。重复 alias
 解析为同一 canonical shop，或两个记录写同一目标字段时，均拒绝。
 
 值以自然 JSON 表示，Go decoder 保留 JSON number 的十进制精度，再由 type codec
 转成 Shopify wire value。对象 key 排序、list 顺序保留；不将数字转 float64，不进行
 跨类型隐式转换。未提供字段表示不操作，`null` 不是删除，空字符串/空列表仅在对应
-type 与 definition 允许时作为显式值。额外未知字段、重复 JSON key、重复记录 ID 报错。
+type 与 definition 允许时作为显式值。清单键名严格匹配大小写，未知字段、重复 JSON key、重复记录 ID 报错。
 
 ## 4. 三种输入模式使用同一计划
 
@@ -138,19 +138,18 @@ metaobject 记录以对象级 `from`（store/type/handle）加明确 `fieldKeys`
 默认保持 source/target type、namespace/key 或 metaobject type/field key 一致；差异
 必须在清单逐项映射。源与目标解析为同一实际字段时拒绝。
 
-plan 冻结读取到的 source snapshot、读取时间和 hash；apply 使用已审阅快照，不重新
+plan 只保存选中源字段的并集、来源身份和读取时间，计入计划 hash。apply 使用已审阅快照，不重新
 读取最新源值并偷偷改变计划。源更新后要同步新值，需要新 plan。
 
 ### 软件版本 recipe
 
 `--recipe software-version` 读取清单中的 recipe 配置及 `--channel / --platform /
 --version`。recipe 配置包含逻辑平台到任意 owner/namespace/key 的映射、版本校验和
-下载 URL 文件名中的版本提取规则。版本规则不得写死为 2.x 正式版/3.x beta。
+下载 URL 文件名中的版本提取规则。渠道与版本格式由清单指定。
 只替换 path 最后一段中明确命名的 version 捕获组；保留目录、query、fragment。
 不提供任意脚本、shell 或模板执行。平台参数必须显式给出单项、列表或 `all`。
 不存在、未知或无法替换的选定字段报错；不通过模糊的“字符串包含目标版本”判成功。
-输出进入同一 DesiredChange 模型，不能绕过 plan-bound apply。旧业务配置不随 Skill
-分发；公开例子仅使用合成产品和店铺。
+输出进入同一 DesiredChange 模型，不能绕过 plan-bound apply。公开例子仅使用合成产品和店铺。
 
 ## 5. 命令合同
 
@@ -250,7 +249,8 @@ plan 用稳定 operation ID 和符号引用建立 DAG；缺失引用、重复目
 
 单操作状态区分 PLANNED、NOOP、BLOCKED、WRITE_INTENT、WRITE_ACCEPTED、VERIFIED、
 FAILED、UNKNOWN、SKIPPED_AFTER_FAILURE。readback 的匹配结果叫 OBSERVED_MATCH，
-不能在缺少写入确认时追认“本工具已写成功”。
+不能在缺少写入确认时追认“本工具已写成功”。有阻断项或缺少核验目标时返回 BLOCKED。
+写入接受后记录 mutation 返回的 ID，即时回读、独立回读和恢复都须检查已知资源 ID。
 
 汇总区分 PLANNED、PREVIEWED、NOOP、SUCCEEDED、BLOCKED、FAILED、PARTIAL、
 NEEDS_ATTENTION、CANCELLED；PARTIAL 与 UNKNOWN 可同时存在于细项，汇总必须保留

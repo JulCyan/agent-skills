@@ -35,6 +35,11 @@ values 与 metaobject entries，并保留明确的计划、执行、回读和恢
 - **WHEN** 用户在 plan 显式选择 all，之后配置新增 enabled 店铺
 - **THEN** apply 仍只处理 plan 已列出的店铺，不扩展到新增店铺
 
+#### Scenario: 选择和输入没有歧义
+
+- **WHEN** 店铺 ID 是保留字 all，或清单键名大小写与 schema 不符
+- **THEN** 拒绝输入，业务 JSON 值内的键仍保留原始大小写
+
 #### Scenario: 数据类型与空值
 
 - **WHEN** 输入含未知类型、类型不匹配、null 删除意图或损失精度的数字
@@ -48,6 +53,11 @@ values 与 metaobject entries，并保留明确的计划、执行、回读和恢
 ### Requirement: 源复制必须保持已审阅快照
 
 系统 SHALL 在 plan 冻结选定源字段、读取时间与 hash；apply SHALL 执行该快照。
+
+#### Scenario: 仅保存选中源字段
+
+- **WHEN** 多个记录从同一源元对象复制不同字段
+- **THEN** 计划仅持久化所选源字段的并集，目标写前快照仍可校验非目标字段
 
 #### Scenario: 源在预览后改变
 
@@ -155,6 +165,11 @@ SHALL 遵守每批 25 项与 10 MB 请求限制，不宣称多批次或跨店事
 
 - **WHEN** 一店失败时其它 worker 已有请求在途
 - **THEN** 不启动新店或新批次，收集在途结果，分别报告已验证、失败、跳过与未知
+
+#### Scenario: 回读目标不完整或被替换
+
+- **WHEN** 计划有阻断项、没有操作，或回读 ID 与已知 ID 不同
+- **THEN** 不得报告整体匹配，ID 不符时停止依赖写入且不得在恢复时绑定替代对象
 
 #### Scenario: 回读不一致
 

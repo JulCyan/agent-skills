@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,11 +65,39 @@ func TestCreateObjectDependencyAndRecovery(t *testing.T) {
 	if err != nil || len(p.Blockers) > 0 || p.Operations[0].Resource.Kind != "metaobject" {
 		t.Fatalf("DAG plan %v %+v", err, p.Blockers)
 	}
+
+	t.Run("different mutation and observed IDs", func(t *testing.T) {
+		var fork fakeAdapter
+		fork.states = maps.Clone(f.states)
+		fork.states[resourceKey(s, r)] = Snapshot{Fields: map[string]Field{}, Definition: before.Definition}
+		fork.mutationID = "gid://shopify/Metaobject/99"
+		run := testRun(t, p)
+		if _, err := Apply(t.Context(), run, &fork, false, ""); err != nil {
+			t.Fatal(err)
+		}
+		result, err := Apply(t.Context(), run, &fork, true, p.SHA)
+		if err == nil || result.Status != "PARTIAL" || fork.writes != 1 || result.Outcomes["store-a/faq"].Status != "FAILED" {
+			t.Fatalf("unexpected status %s or write count %d", result.Status, fork.writes)
+		}
+		_, receipt, err := run.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, err := Recovery(t.Context(), p, receipt, &fork, false)
+		if err != nil || len(next.Blockers) == 0 {
+			t.Fatal("recovery accepted wrong ID")
+		}
+		var out bytes.Buffer
+		args := []string{"readback", "--plan", filepath.Join(run.Dir, "plan.json")}
+		if code := RunCLI(t.Context(), args, &out, ioDiscard{}, &fork); code != 1 || !strings.Contains(out.String(), `"store-a/faq":"MISMATCH"`) {
+			t.Fatalf("wrong ID on readback %d %s", code, out.String())
+		}
+	})
 	_, receipt := executePlan(t, p, f)
 	if f.states[resourceKey(s, mfr)].Fields["value"].Value != "gid://shopify/Metaobject/2" || f.states[resourceKey(s, r)].Status != "DRAFT" {
 		t.Fatal("dependency ID/DRAFT not bound")
 	}
-	observed, err := Readback(t.Context(), p, f)
+	observed, err := Readback(t.Context(), p, receipt, f)
 	if err != nil || observed.Status != "OBSERVED_MATCH" {
 		t.Fatal(err)
 	}
@@ -386,5 +415,26 @@ func TestParallelCollectsInflightAndStopsNewTasks(t *testing.T) {
 	result, err := Apply(t.Context(), run, a, true, p.SHA)
 	if err == nil || result.Status != "PARTIAL" || result.Counts["VERIFIED"] < 1 || result.Counts["FAILED"] != 1 {
 		t.Fatalf("in-flight results lost %+v %v", result, err)
+	}
+}
+
+func TestReadbackRejectsIncompletePlans(t *testing.T) {
+	cfg, in, f := mixedFixture(t)
+	cfg.Stores = cfg.Stores[:1]
+	in.Metafields[0].Value = json.RawMessage(`"Old care"`)
+	delete(f.states, resourceKey(cfg.Stores[0], Resource{Kind: "metaobject", Type: "faq", Handle: "shipping"}))
+	for _, failAll := range []bool{true, false} {
+		f.readFailure = failAll
+		p, err := BuildPlan(t.Context(), cfg, in, f, opts())
+		if err != nil || len(p.Blockers) == 0 {
+			t.Fatalf("expected blocked plan: %v", err)
+		}
+		run := testRun(t, p)
+		f.readFailure = false
+		var out bytes.Buffer
+		code := RunCLI(t.Context(), []string{"readback", "--plan", filepath.Join(run.Dir, "plan.json")}, &out, ioDiscard{}, f)
+		if code != 3 || !strings.Contains(out.String(), `"status":"BLOCKED"`) || !strings.Contains(out.String(), "store-a/faq") || strings.Contains(out.String(), "reconcile") {
+			t.Errorf("incomplete plan: %d %s", code, out.String())
+		}
 	}
 }

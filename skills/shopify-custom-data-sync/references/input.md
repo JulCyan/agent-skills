@@ -8,7 +8,8 @@
 
 见 [stores.json](../assets/examples/stores.json)。`id` 是选择名；`shopifyStore` 是不带域名的
 myshopify handle；`apiVersion` 必须 `2026-10`；`auth.accessTokenEnv` 只放环境变量名。
-`--stores` 必填，支持显式逗号列表或 `all`；disabled、重复或未知 ID 拒绝。
+`--stores` 必填，支持显式逗号列表或 `all`。`all` 是保留选择器，不能用作店铺 ID。
+配置键名区分大小写。禁用、重复或未知的店铺 ID 会被拒绝。
 远端身份取 canonical shop ID/domain、app ID、installation ID 和 scope，冻结到 plan。
 
 ## 显式值
@@ -62,10 +63,27 @@ metafield `from` 示例：
 
 metaobject `from` 示例：`{"store":"store-a","type":"faq","handle":"shipping"}`；同时明确
 `fieldKeys:["answer"]`，可用 `fieldMap:{"answer":"reply"}` 改目标字段名。重复映射拒绝。
-源身份、选用资源快照与读时刻随计划冻结；apply/reconcile 不重读源。一个源资源只读一次。
+源身份、选定字段的值和读取时间随计划冻结。一个源资源只读一次，多个复制项只保存所选字段的并集。
+apply/reconcile 不重读源。目标对象保留完整的写前快照，用于检测未选字段被改动。
 源引用先解析逻辑 handle/type，再在目标店解析。variant 无可靠通用 handle，必须在顶层
 `referenceMap` 提供源 GID 到带 `byStore` 的目标 locator 映射；缺少映射或跨店 GID 拒绝。
 同源同目标资源拒绝，避免把业务复制误当 no-op。
+
+例如，把店 A 的配送说明复制到店 B 已有的 FAQ，保留其他字段。将以下内容保存为
+`copy.json`，用 `--stores store-b --input ./copy.json` 生成计划。配置须包含源店和目标店。
+
+```json
+{
+  "schemaVersion": 1,
+  "metaobjects": [{
+    "id": "shipping-faq",
+    "type": "faq",
+    "handle": "shipping",
+    "from": {"store": "store-a", "type": "faq", "handle": "shipping"},
+    "fieldKeys": ["answer"]
+  }]
+}
+```
 
 ## 软件版本 recipe
 

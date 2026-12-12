@@ -16,9 +16,20 @@ func resultFor(p Plan, receipt Receipt, command, path string) Result {
 	}
 	result := Result{SchemaVersion: 1, Command: command, Status: receipt.Status, PlanSHA: p.SHA, Counts: counts, Blockers: p.Blockers, HasUnknown: receipt.HasUnknown, Bindings: p.Bindings}
 	result.Outcomes = receipt.Operations
+	if command != "apply" || receipt.Status == "PREVIEWED" {
+		result.Operations = p.Operations
+	}
 	if path != "" {
 		result.PlanPath = filepath.Join(path, "plan.json")
 		result.ReceiptPath = filepath.Join(path, "receipt.json")
+	}
+	if len(p.Blockers) > 0 {
+		result.NextAction = "fix the blockers and create a new plan"
+		return result
+	}
+	if !p.Executable {
+		result.NextAction = "offline snapshot only; inspect this plan or create a new plan with your own store config and input"
+		return result
 	}
 	switch receipt.Status {
 	case "PLANNED":
@@ -90,14 +101,22 @@ func Apply(ctx context.Context, run *RunStore, a Adapter, execute bool, expected
 		return Result{SchemaVersion: 1, Command: "apply", Status: "BLOCKED"}, err
 	}
 	result = resultFor(p, receipt, "apply", run.Dir)
-	if !p.Executable || len(p.Blockers) > 0 || receipt.HasIntent {
-		return blockedResult(result), fmt.Errorf("plan is blocked, offline, or already has write intent")
+	if len(p.Blockers) > 0 {
+		return blockedResult(result), fmt.Errorf("resolve all plan blockers before applying")
+	}
+	if !p.Executable {
+		return blockedResult(result), fmt.Errorf("snapshot plans are read-only")
+	}
+	if receipt.HasIntent {
+		return blockedResult(result), fmt.Errorf("a write was already attempted for this plan")
 	}
 	if execute && (expected != p.SHA || receipt.PreviewSHA != p.SHA) {
 		return blockedResult(result), fmt.Errorf("execute requires matching preview and expect-plan")
 	}
 	if _, err = preflight(ctx, p, a, true); err != nil {
-		return blockedResult(result), err
+		result.Status = "BLOCKED"
+		result.NextAction = "check the target state and create a new plan"
+		return result, err
 	}
 	if !execute {
 		receipt.Status = "PREVIEWED"
@@ -200,7 +219,7 @@ func Apply(ctx context.Context, run *RunStore, a Adapter, execute bool, expected
 				if saveErr != nil {
 					return
 				}
-				_, writeErr := a.Write(ctx, binding.Store, op, desired)
+				mutationID, writeErr := a.Write(ctx, binding.Store, op, desired)
 				if writeErr != nil {
 					status := "UNKNOWN"
 					var typed *WriteError
@@ -218,7 +237,7 @@ func Apply(ctx context.Context, run *RunStore, a Adapter, execute bool, expected
 					return
 				}
 				mu.Lock()
-				saveErr = record(op.ID, Outcome{Status: "WRITE_ACCEPTED", WriteAccepted: true}, "write-accepted")
+				saveErr = record(op.ID, Outcome{Status: "WRITE_ACCEPTED", WriteAccepted: true, MutationID: mutationID}, "write-accepted")
 				mu.Unlock()
 				// Even if recording acceptance failed, a read is still useful; no further writes start.
 				after, readErr := a.Read(ctx, binding.Store, op.Resource)
@@ -227,6 +246,9 @@ func Apply(ctx context.Context, run *RunStore, a Adapter, execute bool, expected
 				if readErr != nil {
 					status = "UNKNOWN"
 					reason = "readback failed"
+				} else if mutationID == "" || after.ID != mutationID || (op.Before.Exists && op.Before.ID != after.ID) {
+					status = "FAILED"
+					reason = "readback ID differs from mutation result"
 				} else if !matchesDesired(op, after, desired, true) {
 					status = "FAILED"
 					reason = "readback mismatch"
@@ -236,7 +258,7 @@ func Apply(ctx context.Context, run *RunStore, a Adapter, execute bool, expected
 					failed = true
 					failure = errors.Join(failure, fmt.Errorf("verification or evidence failed for %s", op.ID))
 				}
-				outcome := Outcome{Status: status, Error: reason, WriteAccepted: true}
+				outcome := Outcome{Status: status, Error: reason, WriteAccepted: true, MutationID: mutationID}
 				if readErr == nil {
 					outcome.After = &after
 				}
@@ -303,9 +325,33 @@ func Apply(ctx context.Context, run *RunStore, a Adapter, execute bool, expected
 	}
 	return resultFor(p, receipt, "apply", run.Dir), failure
 }
-func blockedResult(r Result) Result { r.Status = "BLOCKED"; return r }
-func Readback(ctx context.Context, p Plan, a Adapter) (Result, error) {
+func blockedResult(r Result) Result {
+	if r.Status == "PREVIEWED" {
+		r.NextAction = "inspect the plan and check the preview before retrying"
+	}
+	r.Status = "BLOCKED"
+	return r
+}
+
+// A handle can be reused. Never substitute a different resource for a known ID.
+func sameResource(op Operation, outcome Outcome, current Snapshot) bool {
+	if op.Before.Exists && op.Before.ID != current.ID {
+		return false
+	}
+	if outcome.MutationID != "" {
+		return outcome.MutationID == current.ID
+	}
+	return outcome.Status != "VERIFIED" || outcome.After == nil || outcome.After.ID == current.ID
+}
+
+func Readback(ctx context.Context, p Plan, receipt Receipt, a Adapter) (Result, error) {
 	result := Result{SchemaVersion: 1, Command: "readback", Status: "OBSERVED_MATCH", PlanSHA: p.SHA, Bindings: p.Bindings, Observations: map[string]string{}}
+	if len(p.Blockers) > 0 || len(p.Operations) == 0 {
+		result.Status = "BLOCKED"
+		result.Blockers = p.Blockers
+		result.NextAction = "fix the blockers and create a new plan"
+		return result, fmt.Errorf("cannot verify an incomplete plan")
+	}
 	states, err := preflight(ctx, p, a, false)
 	if err != nil {
 		result.Status = "NEEDS_ATTENTION"
@@ -314,7 +360,7 @@ func Readback(ctx context.Context, p Plan, a Adapter) (Result, error) {
 	mismatch := false
 	for _, op := range p.Operations {
 		desired, err := materialize(op, states)
-		if err != nil || !matchesDesired(op, states[op.ID], desired, false) {
+		if err != nil || !sameResource(op, receipt.Operations[op.ID], states[op.ID]) || !matchesDesired(op, states[op.ID], desired, false) {
 			result.Observations[op.ID] = "MISMATCH"
 			mismatch = true
 		} else {

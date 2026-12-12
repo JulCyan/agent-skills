@@ -9,6 +9,7 @@ import (
 	"io"
 	"math/big"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -24,7 +25,7 @@ func Decode(raw []byte, value any) error {
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
-	if err := uniqueJSON(d, 0); err != nil {
+	if err := uniqueJSON(d, 0, reflect.TypeOf(value)); err != nil {
 		return err
 	}
 	if _, err := d.Token(); err != io.EOF {
@@ -38,7 +39,7 @@ func Decode(raw []byte, value any) error {
 	}
 	return nil
 }
-func uniqueJSON(d *json.Decoder, depth int) error {
+func uniqueJSON(d *json.Decoder, depth int, typ reflect.Type) error {
 	if depth > 64 {
 		return fmt.Errorf("JSON nesting exceeds 64")
 	}
@@ -50,8 +51,27 @@ func uniqueJSON(d *json.Decoder, depth int) error {
 	if !ok {
 		return nil
 	}
+	// encoding/json accepts case-insensitive aliases for struct keys. Match our
+	// schema exactly, while leaving map keys and arbitrary JSON values untouched.
+	var elem reflect.Type
+	if typ != nil && typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	if typ != nil && (typ.Kind() == reflect.Map || typ.Kind() == reflect.Slice) {
+		elem = typ.Elem()
+	}
 	switch delimiter {
 	case '{':
+		var fields map[string]reflect.Type
+		if typ != nil && typ.Kind() == reflect.Struct {
+			fields = make(map[string]reflect.Type)
+			for _, field := range reflect.VisibleFields(typ) {
+				name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+				if name != "" {
+					fields[name] = field.Type
+				}
+			}
+		}
 		keys := map[string]bool{}
 		for d.More() {
 			token, err = d.Token()
@@ -63,13 +83,19 @@ func uniqueJSON(d *json.Decoder, depth int) error {
 				return fmt.Errorf("duplicate or invalid JSON key")
 			}
 			keys[key] = true
-			if err = uniqueJSON(d, depth+1); err != nil {
+			if fields != nil {
+				elem = fields[key]
+				if elem == nil {
+					return fmt.Errorf("unknown JSON field %q (case-sensitive)", key)
+				}
+			}
+			if err = uniqueJSON(d, depth+1, elem); err != nil {
 				return err
 			}
 		}
 	case '[':
 		for d.More() {
-			if err = uniqueJSON(d, depth+1); err != nil {
+			if err = uniqueJSON(d, depth+1, elem); err != nil {
 				return err
 			}
 		}

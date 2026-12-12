@@ -33,8 +33,11 @@ UNKNOWN；不自动重试任何 mutation。已出现 write intent 的运行不�
 
 `--format json` 默认输出一个 envelope：schemaVersion、command、status、planSHA、路径、
 计数、blockers、hasUnknown、nextAction，以及相关的 bindings/operations/observations。
-`--format text` 用于简短终端状态。inspect 的 exit 0 只代表成功读到证据，不升级历史结果。
+`--format text` 展示逐店动作、所选字段的前后值、阻断原因以及回读结果。inspect 的 exit 0 只代表成功读到证据，不升级历史结果。
 远端错误响应正文与 token 不输出；before/desired 是业务内容，不应公开。
+
+计划有阻断项或没有可核验的目标时，`readback` 返回 BLOCKED。修正原因后重新生成普通计划。
+写入返回的 ID 必须与回读 ID 一致。出现不一致会停止后续依赖写入，复验与恢复也会核对已知 ID。
 
 ## 三种后续动作
 

@@ -108,6 +108,28 @@ func BuildPlan(ctx context.Context, cfg Config, in Input, a Adapter, o PlanOptio
 			}
 		}
 	}
+	// Full source reads are shared during planning. Persist only the requested keys,
+	// including when several entries copy different fields from the same object.
+	for i := range p.Sources {
+		src := &p.Sources[i]
+		if src.Resource.Kind != "metaobject" {
+			continue
+		}
+		fields := map[string]Field{}
+		for _, entry := range in.Metaobjects {
+			from := entry.From
+			if from == nil || from.Store != src.StoreID || from.Type != src.Resource.Type || from.Handle != src.Resource.Handle {
+				continue
+			}
+			for _, key := range entry.FieldKeys {
+				if field, ok := src.Snapshot.Fields[key]; ok {
+					fields[key] = field
+				}
+			}
+		}
+		src.Snapshot.Fields = fields
+		src.Snapshot.Definition = nil
+	}
 	if err = resolvePlanReferences(ctx, &p, cfg, in, a); err != nil {
 		p.Blockers = append(p.Blockers, err.Error())
 	}

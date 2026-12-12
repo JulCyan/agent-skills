@@ -7,8 +7,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -184,6 +187,34 @@ func RunCLI(ctx context.Context, args []string, out, diagnostics io.Writer, adap
 			if err = readDocument(inputPath, &in); err != nil {
 				return finish(err, 2)
 			}
+			if live, ok := adapter.(*Shopify); ok {
+				selected, selectErr := SelectStores(cfg, stores)
+				if selectErr != nil {
+					return finish(selectErr, 2)
+				}
+				sources := map[string]bool{}
+				for _, m := range in.Metafields {
+					if m.From != nil {
+						sources[m.From.Store] = true
+					}
+				}
+				for _, m := range in.Metaobjects {
+					if m.From != nil {
+						sources[m.From.Store] = true
+					}
+				}
+				for _, s := range cfg.Stores {
+					if s.Enabled && sources[s.ID] {
+						selected = append(selected, s)
+					}
+				}
+				for _, s := range selected {
+					if v, found := live.LookupEnv(s.Auth.AccessTokenEnv); !found || strings.TrimSpace(v) == "" {
+						result.Status = "NEEDS_SETUP"
+						return finish(fmt.Errorf("%s: set %s in the process environment and retry plan", s.ID, s.Auth.AccessTokenEnv), 2)
+					}
+				}
+			}
 			absolute, absErr := filepath.Abs(configPath)
 			if absErr != nil {
 				return finish(absErr, 2)
@@ -203,7 +234,6 @@ func RunCLI(ctx context.Context, args []string, out, diagnostics io.Writer, adap
 			return finish(err, 3)
 		}
 		result = resultFor(p, receipt, command, run.Dir)
-		result.Operations = p.Operations
 		if len(p.Blockers) > 0 {
 			return finish(nil, 3)
 		}
@@ -221,12 +251,11 @@ func RunCLI(ctx context.Context, args []string, out, diagnostics io.Writer, adap
 		switch command {
 		case "inspect":
 			result = resultFor(p, receipt, command, run.Dir)
-			result.Operations = p.Operations
 		case "readback":
 			if p.Executable && snapshotPath != "" || !p.Executable && snapshotPath == "" {
 				err = fmt.Errorf("offline readback requires a snapshot; executable plans require the real adapter")
 			} else {
-				result, err = Readback(ctx, p, adapter)
+				result, err = Readback(ctx, p, receipt, adapter)
 			}
 		case "apply":
 			if !execute && expected != "" {
@@ -264,7 +293,7 @@ func readDocument(path string, value any) error {
 func emitResult(out io.Writer, format string, result Result, code int) int {
 	var err error
 	if format == "text" {
-		_, err = fmt.Fprintf(out, "%s: %s\nplan: %s\n%s\n", result.Command, result.Status, result.PlanSHA, result.Error)
+		_, err = io.WriteString(out, formatText(result))
 	} else {
 		err = json.NewEncoder(out).Encode(result)
 	}
@@ -272,4 +301,70 @@ func emitResult(out io.Writer, format string, result Result, code int) int {
 		return 1
 	}
 	return code
+}
+
+// Show the selected changes, not the entire object captured for drift checks.
+func formatText(r Result) string {
+	var out strings.Builder
+	fmt.Fprintf(&out, "%s: %s\n", r.Command, r.Status)
+	for _, binding := range r.Bindings {
+		fmt.Fprintf(&out, "%s  %s  %s\n", binding.Store.ID, binding.Identity.Domain, binding.Identity.AppID)
+	}
+	for _, op := range r.Operations {
+		resource := op.Resource
+		fmt.Fprintf(&out, "%s  %s  %s", op.ID, op.Action, op.Guard)
+		if op.Before.Status == "ACTIVE" && op.Action == "update" {
+			out.WriteString("  ACTIVE (may affect the storefront immediately)")
+		} else if op.Action == "create" && op.Before.Definition != nil && op.Before.Definition.Publishable {
+			out.WriteString("  DRAFT")
+		}
+		out.WriteByte('\n')
+		for _, key := range slices.Sorted(maps.Keys(op.Desired)) {
+			name := resource.Type + "/" + resource.Handle + "." + key
+			if resource.Kind == "metafield" {
+				name = resource.OwnerID + " " + resource.Namespace + "." + resource.Key
+			}
+			before := "<missing>"
+			if old, ok := op.Before.Fields[key]; ok {
+				before = strconv.Quote(old.Value)
+			}
+			after := strconv.Quote(op.Desired[key].Value)
+			if refs, ok := op.References[key]; ok {
+				ids := []string{}
+				for _, ref := range refs {
+					if ref.OperationID != "" {
+						ids = append(ids, "ref:"+ref.OperationID)
+					} else {
+						ids = append(ids, ref.Resolved.ID)
+					}
+				}
+				after = "[" + strings.Join(ids, ", ") + "]"
+			}
+			fmt.Fprintf(&out, "  %s  %s -> %s\n", name, before, after)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(r.Observations)) {
+		fmt.Fprintf(&out, "%s  %s\n", id, r.Observations[id])
+	}
+	for _, id := range slices.Sorted(maps.Keys(r.Outcomes)) {
+		if item := r.Outcomes[id]; item.Status != "PLANNED" {
+			fmt.Fprintf(&out, "%s  %s %s\n", id, item.Status, item.Error)
+		}
+	}
+	for _, reason := range r.Blockers {
+		fmt.Fprintln(&out, "blocked:", reason)
+	}
+	if r.Error != "" {
+		fmt.Fprintln(&out, r.Error)
+	}
+	if r.PlanPath != "" {
+		fmt.Fprintln(&out, "plan:", r.PlanPath)
+	}
+	if r.PlanSHA != "" {
+		fmt.Fprintln(&out, "sha256:", r.PlanSHA)
+	}
+	if r.NextAction != "" {
+		fmt.Fprintln(&out, "next:", r.NextAction)
+	}
+	return out.String()
 }

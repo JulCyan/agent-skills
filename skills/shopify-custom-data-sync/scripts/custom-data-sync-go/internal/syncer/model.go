@@ -172,6 +172,7 @@ type Plan struct {
 }
 type Outcome struct {
 	Status        string    `json:"status"`
+	MutationID    string    `json:"mutationId,omitempty"`
 	WriteAccepted bool      `json:"writeAccepted,omitempty"`
 	After         *Snapshot `json:"after,omitempty"`
 	Error         string    `json:"error,omitempty"`

@@ -23,13 +23,23 @@ test('custom data copied Skill plans mixed resources outside provider and cannot
     '--stores', 'store-a', '--out', 'run', '--format', 'json'], options);
   const plan = JSON.parse(stdout);
   assert.equal(plan.status, 'PLANNED');
+  assert.doesNotMatch(plan.nextAction, /apply|execute/i);
+  const text = await exec(wrapper, ['inspect', '--plan', 'run/plan.json', '--format', 'text'], options);
+  for (const value of ['store-a', 'custom.care', 'Old care', 'Hand wash', 'faq', 'shipping', 'answer', 'Ships in two days.']) {
+    assert.ok(text.stdout.includes(value), text.stdout);
+  }
+  assert.doesNotMatch(text.stdout, /Preserve this field/);
   const saved = JSON.parse(await readFile(path.join(tmp, 'run/plan.json'), 'utf8'));
   assert.equal(saved.executable, false);
   assert.deepEqual(new Set(saved.operations.map((x) => x.resource.kind)), new Set(['metafield', 'metaobject']));
   const inspection = await exec(wrapper, ['inspect', '--plan', 'run/plan.json', '--format', 'json'], options);
   assert.equal(JSON.parse(inspection.stdout).planSHA, plan.planSHA);
   await assert.rejects(exec(wrapper, ['apply', '--plan', 'run/plan.json', '--execute', '--expect-plan', plan.planSHA, '--format', 'json'], options),
-    (e) => e.code === 3 && JSON.parse(e.stdout).status === 'BLOCKED');
+    (e) => e.code === 3 && JSON.parse(e.stdout).status === 'BLOCKED' && !JSON.parse(e.stdout).nextAction.includes('apply preview'));
+  await assert.rejects(exec(wrapper, ['plan', '--input', path.join(examples, 'desired.json'),
+    '--stores-config', path.join(examples, 'stores.json'), '--stores', 'store-a', '--out', 'missing'],
+    { ...options, env: { ...env, CUSTOM_DATA_TOKEN_A: '' } }),
+    (e) => e.code === 2 && JSON.parse(e.stdout).status === 'NEEDS_SETUP' && e.stdout.includes('CUSTOM_DATA_TOKEN_A'));
 });
 
 test('custom data launcher preserves argv and exit, and fails closed without a toolchain', async (t) => {

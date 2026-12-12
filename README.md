@@ -10,8 +10,6 @@ Status: **Public preview**
 
 - `shopify-custom-data-sync` — plans, previews, executes and verifies scoped
   metafields and metaobjects, with reference dependencies, recipes and recovery.
-  Available on the reviewed feature ref until this change merges.
-
 - `shopify-media-sync` — plans, previews, executes, inspects, and safely
   recovers Shopify Files media synchronization.
 - `theme-template-sync` — plans, previews, and executes scoped Shopify JSON
@@ -22,28 +20,13 @@ Status: **Public preview**
 
 ## Install
 
-Install one Skill into a project with the current Skills CLI:
+Install a Skill from the default branch once it appears in `npx skills add JulCyan/agent-skills --list`.
 
 ```bash
+npx skills add JulCyan/agent-skills --skill shopify-custom-data-sync --copy
 npx skills add JulCyan/agent-skills --skill shopify-media-sync --copy
 npx skills add JulCyan/agent-skills --skill theme-template-sync --copy
 npx skills add JulCyan/agent-skills --skill web-performance-lab --copy
-```
-
-Try the Custom Data Skill from its review branch before it merges:
-
-```bash
-npx skills@1.5.21 add 'https://github.com/JulCyan/agent-skills#codex/custom-data-sync' --skill shopify-custom-data-sync --copy
-```
-
-This branch installation has been tested; the default-branch command becomes
-available after merge. The pinned Skills CLI clones branch/tag refs and cannot
-install a raw commit SHA through its `tree/<ref>` syntax.
-
-List the Skills exposed by the repository:
-
-```bash
-npx skills add JulCyan/agent-skills --list
 ```
 
 This repository is licensed under the [Apache License 2.0](LICENSE). The
@@ -73,10 +56,16 @@ directory inputs do not.
 
 ### `shopify-custom-data-sync`
 
-Uses an explicit trusted `CUSTOM_DATA_SYNC_BINARY` or builds its bundled Go
-module. Tokens come only from named process environment variables. API 2026-10
-is pinned; metafields use compareDigest, while metaobjects use read-check-readback
-without atomic CAS. Snapshot plans are offline and cannot execute.
+Try the [offline example](skills/shopify-custom-data-sync/SKILL.md) with a POSIX
+shell and Go 1.25.1+ or a trusted `CUSTOM_DATA_SYNC_BINARY`. No store or token is
+needed. Ask your agent to “Show me the proposed changes to the product care
+instructions and shipping FAQ in the sample store. Do not write anything.”
+
+For a real store, supply your own [store configuration and input](skills/shopify-custom-data-sync/references/input.md).
+Review the plan, preview with `apply`, then explicitly authorize any writes and
+verify them with `readback`. The executor uses Admin API 2026-10 and reads tokens
+from the named environment variables. Metafields use `compareDigest`.
+Metaobjects use a pre-write check and readback without atomic CAS.
 
 ### `theme-template-sync`
 

@@ -1,51 +1,57 @@
 ---
 name: shopify-custom-data-sync
-description: 计划、预览、执行并回读 Shopify metafields 与 metaobjects 的显式值或跨店同步；支持参数化软件下载版本 recipe、引用依赖和受控恢复。适用于 merchant-owned Custom Data，不管理 definition、订单、主题或媒体。
+description: 比较、更新或跨店同步 Shopify metafields 和 metaobjects，支持按平台更新软件下载链接。用于查看字段差异、按计划写入和回读验证，不管理定义、订单、主题或媒体。
 ---
 
 # Shopify Custom Data Sync
 
-把明确的数据意图编译成可审阅的 plan，通过同一执行器完成 preview、execute、readback。
-软件版本更新是 recipe；普通产品字段、FAQ 元对象和引用使用通用模型。
+先 `plan` 看每家店要改什么，确认范围后 `apply`，最后 `readback`。只要求比较或预览时停在只读步骤。
+支持单店更新、多店复制和按平台更新软件下载链接。只处理已有定义下的元对象和受支持的元字段。
 
-## 入口与输入
+## 先试一次（离线，无需凭据）
 
-从本 Skill 所在目录定位 `scripts/custom-data-sync.sh`，不要假设宿主仓库结构。
-路径参数相对于调用者 cwd。先用 `--help` 查看命令；编写输入时读
-[输入与类型](references/input.md)，准备恢复时读 [执行与恢复](references/execution.md)。
-
-运行需要 POSIX shell 和 Go 1.25.1+，或显式可信 `CUSTOM_DATA_SYNC_BINARY`。
-wrapper 不下载二进制，不读取 `.env`、CLI 会话或凭据文件；仅从配置指定的环境变量取 token。
-`doctor --stores-config FILE --stores ID` 只检查环境变量是否存在，不验证远端身份。
-固定使用 Admin GraphQL `2026-10`；版本和并发差异见 [Shopify 合同](references/shopify-api.md)。
-
-示例以合成数据演示。令 `SKILL_DIR` 指向此 Skill 的真实安装位置：
+从本 Skill 的实际安装目录定位脚本。以下示例使用项目内安装路径，其他位置请替换 `SKILL_DIR`。
+需要 POSIX shell 和 Go 1.25.1+，也可以指定可信的 `CUSTOM_DATA_SYNC_BINARY`。输入和输出路径相对于当前工作目录。
 
 ```sh
-"$SKILL_DIR/scripts/custom-data-sync.sh" plan \
-  --stores-config "$SKILL_DIR/assets/examples/stores.json" \
-  --input "$SKILL_DIR/assets/examples/desired.json" \
-  --snapshot "$SKILL_DIR/assets/examples/snapshot.json" \
-  --stores store-a --out ./custom-data-demo
-"$SKILL_DIR/scripts/custom-data-sync.sh" inspect --plan ./custom-data-demo/plan.json
+SKILL_DIR="$PWD/.agents/skills/shopify-custom-data-sync"
+SYNC="$SKILL_DIR/scripts/custom-data-sync.sh"
+EXAMPLES="$SKILL_DIR/assets/examples"
+"$SYNC" plan --stores-config "$EXAMPLES/stores.json" --stores store-a \
+  --input "$EXAMPLES/desired.json" --snapshot "$EXAMPLES/snapshot.json" \
+  --out ./custom-data-demo --format text
 ```
 
-snapshot plan 永远不可执行。真实计划去掉 `--snapshot`，需要授权范围内的远端读取。
+应看到两项更新，商品的 `custom.care` 和 FAQ 的 `answer`。需要复看时运行
+`"$SYNC" inspect --plan ./custom-data-demo/plan.json --format text`。
+快照计划不能执行。每次 `plan` 使用新目录。
 
-## 操作流程
+## 实际同步
 
-1. 明确目标 store IDs、资源与字段、数据来源，以及缺失时阻断或显式创建。
-   只同步已指定内容；没有默认全店选择。`--stores all` 冻结当时 enabled 店铺列表。
-2. `plan --stores-config FILE --input FILE --stores ID[,ID] --out NEW_DIR`。
-   展示 canonical shop/app 身份、before/desired、创建/更新/no-op、引用依赖、blockers
-   和 `concurrencyGuard`。源店值在此时冻结。
-3. `apply --plan RUN/plan.json` 做只读全目标预检；这一步不是写入授权。
-4. 写入前核对用户授权是否覆盖本次身份、店铺、资源和字段。已有相同范围授权持续有效，
-   不重复确认。否则先把可审阅差异、数据去向和影响范围说明清楚，再取得授权。
-5. `apply --plan RUN/plan.json --execute --expect-plan SHA256` 执行当前已预览的计划，
-   每项 mutation 后立即回读；执行参数不能扩大范围。变更意图须生成新 plan。
-6. 用 `readback --plan RUN/plan.json` 复验当前状态；用 `inspect` 离线核查历史 receipt。
-   出现 PARTIAL、UNKNOWN、证据故障或遗留锁时停止执行，按恢复文档生成新计划。
+1. 确认目标店、资源、字段和期望值或源店。按[输入示例](references/input.md)准备自己的
+   `stores.json` 和 `desired.json`，替换示例店铺、资源及字段。核对[应用权限](references/shopify-api.md)。
+   token 只从配置指定的进程环境变量读取，不放进清单或对话。首次使用建议先验证一家店。
+2. 生成计划，逐店说明身份、字段、前后值、创建或更新、引用和阻断项。缺失默认阻断，
+   只有明确要求创建时才加 `--on-missing create`。源店值在计划时冻结。
+
+```sh
+"$SYNC" plan --stores-config ./stores.json --input ./desired.json \
+  --stores store-a --out ./run-1 --format text
+"$SYNC" apply --plan ./run-1/plan.json --format text
+```
+
+3. 上面的 `apply` 只做预检。核对授权覆盖应用身份、店铺、字段、数据去向和影响。
+   已有同范围授权可继续。否则先取得授权。用预检返回的 SHA256 执行，每次写入立即回读，再独立复验。
+
+```sh
+"$SYNC" apply --plan ./run-1/plan.json --execute --expect-plan '<预检返回的 SHA256>'
+"$SYNC" readback --plan ./run-1/plan.json --format text
+```
+
+多店用 `--stores store-a,store-b`，`--stores all` 选择当时所有启用店铺。版本更新见
+[software-version 参数](references/input.md#软件版本-recipe)。`--help` 查看全部选项，默认输出 JSON。
+缺少环境变量时用 `"$SYNC" doctor --stores-config ./stores.json --stores store-a` 本地排查。
+计划被阻断时修正输入后重新计划。写入中断或结果不确定时停止，按[执行与恢复](references/execution.md)核查。
 
 ## 不可省略的边界
 

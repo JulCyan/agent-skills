@@ -24,6 +24,9 @@ func ValidateConfig(cfg Config) error {
 	ids := map[string]bool{}
 	domains := map[string]bool{}
 	for _, s := range cfg.Stores {
+		if s.ID == "all" {
+			return fmt.Errorf("store ID all is reserved for selecting every enabled store")
+		}
 		if !namePattern.MatchString(s.ID) || ids[s.ID] || !storePattern.MatchString(s.ShopifyStore) || domains[s.ShopifyStore] {
 			return fmt.Errorf("invalid or duplicate store identity")
 		}

@@ -1,12 +1,8 @@
 # 任务与验收
 
-唯一任务状态源。第一版同时交付 metafields 与 metaobjects。
-本次授权覆盖开发、本地测试验收、任务分支 push、GitHub 临时安装与 Draft PR；
-不含真实 Shopify 数据访问/写入、主线 merge、Release 或真实消费项目 rollout。
-
 ## 0. 设计
 
-- [x] 对照旧工具的 plan/apply/readback、平台选择、CAS，完成第一版范围与合同。
+- [x] 确定 plan/apply/readback、平台筛选和并发保护的范围。
 - [x] 核对固定 2026-10 的 definitions、metaobject fields patch 与非 CAS 边界。
 - [x] proposal/design/specs/tasks 与实现细化保持一致。
 
@@ -54,15 +50,28 @@
 
 ## 6. 本次 GitHub 交付
 
-- [x] push 本任务分支，创建中文 Draft PR 并关联聊天。
+- [x] 提交 Draft PR。
 - [x] 验证公开 feature ref 包含 Skill，从 GitHub copy-install 后做离线演练。
 - [x] 检查 PR 合并能力与 CI，修复本次引入的问题。
 
-## 7. 不属于本轮授权的证据
+## 7. 评审修正
+
+- [x] 拒绝有阻断项的回读，核对写入和回读 ID，禁止错误引用及恢复时重新绑定。
+- [x] 跨店复制仅保存所选源字段，保留目标侧漂移检查。
+- [x] 拒绝店铺 ID 与 all 冲突和清单键名大小写歧义。
+- [x] 离线示例展示字段差异，区分缺少环境变量、计划阻断和执行后恢复。
+
+## 独立验收项
 
 - [ ] 明确授权身份、店铺、资源后做真实单店/多店 Admin readback 验收。
 - [ ] 对实际前台业务做展示验收。
-- [ ] 主线 merge、binary Release 与真实消费项目 rollout 分别授权和验收。
+- [ ] 发布二进制及消费项目安装验收。
+
+## 评审验证（2026-12-12）
+
+- 用合成数据复现了不完整计划误报成功、写入与回读 ID 不一致时继续写引用、保存未选源字段及输入歧义。对应回归测试通过。
+- `npm test`、本模块 `go test -race ./...`、`go vet ./...`、Skill 校验、变更文件公开扫描和 `git diff --cached --check` 通过。
+- 在临时项目按 Skill 示例验证离线差异、双店混合计划、单平台版本更新、源字段复制，以及匹配、不匹配和阻断三种回读结果。未访问真实店铺。
 
 ## 验证记录（2026-12-11）
 
@@ -78,7 +87,6 @@
   首轮两处旧安装断言固定为三个 Skill，已更新并完整重跑通过。
 - `quick_validate.py skills/shopify-custom-data-sync`：通过。
 - 带运行时私有 denylist 的公开扫描、4 个 JSON fixtures、相对文档链接、staged diff 检查：通过。
-- 最终安全复核：输入/身份、网络凭据边界、unknown/锁、恢复及 CLI 范围无新增阻断问题。
 - 实施取舍：每个 mutation 一项，优先清晰的 intent/accepted/readback 归因；不作性能声明。
 
 ## GitHub 验收记录（2026-12-11）
@@ -96,4 +104,4 @@
   fragment branch ref 验证，不宣称该 CLI 能直接按原始 commit SHA 安装。
 - PR mergeability 检查无冲突；实现提交的 [CI #16](https://github.com/JulCyan/agent-skills/actions/runs/48758068312)
   已 completed/success（Ubuntu、Go 1.25.1、完整 npm test）。
-- 此远端证据在首次 push 后取得，以独立文档提交补录；产品 Skill 内容不再变化。
+- 以上记录仅对应所列提交。

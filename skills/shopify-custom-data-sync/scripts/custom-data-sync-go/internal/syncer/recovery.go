@@ -44,6 +44,10 @@ func Recovery(ctx context.Context, old Plan, receipt Receipt, a Adapter, restore
 		original := old.Operations[i]
 		current := states[op.ID]
 		outcome := receipt.Operations[op.ID]
+		if !sameResource(original, outcome, current) {
+			p.Blockers = append(p.Blockers, op.ID+": resource ID changed")
+			continue
+		}
 		if restore {
 			if outcome.Status != "VERIFIED" && outcome.Status != "NOOP" {
 				p.Blockers = append(p.Blockers, op.ID+": restore requires verified after state")

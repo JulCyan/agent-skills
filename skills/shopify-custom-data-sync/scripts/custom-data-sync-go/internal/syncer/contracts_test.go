@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,7 +61,7 @@ func TestRecipeChannelPlatformAndVersionContracts(t *testing.T) {
 		in.Recipe = append(in.Recipe, field)
 		for _, s := range cfg.Stores {
 			r := Resource{Kind: "metafield", OwnerKind: "shop", OwnerID: "gid://shopify/Shop/1", Namespace: field.Namespace, Key: field.Key}
-			f.states[resourceKey(s, r)] = Snapshot{Exists: true, Fields: map[string]Field{"value": {Type: "url", Value: "https://cdn.example.com/4.1.0/App-" + entry.version + "." + entry.extension + "?v=4.1.0#4.1.0", Digest: "before"}}}
+			f.states[resourceKey(s, r)] = Snapshot{Exists: true, ID: fmt.Sprintf("gid://shopify/Metafield/%d", len(in.Recipe)), Fields: map[string]Field{"value": {Type: "url", Value: "https://cdn.example.com/4.1.0/App-" + entry.version + "." + entry.extension + "?v=4.1.0#4.1.0", Digest: "before"}}}
 		}
 	}
 	o := opts()
@@ -164,7 +165,7 @@ func TestColdStartIntentReadbackAndCancellation(t *testing.T) {
 	if _, err = Apply(t.Context(), fresh, f, true, p.SHA); err == nil || f.writes != 0 {
 		t.Fatal("cold start replayed write intent")
 	}
-	if result, err := Readback(t.Context(), p, f); err == nil || result.Status != "MISMATCH" {
+	if result, err := Readback(t.Context(), p, receipt, f); err == nil || result.Status != "MISMATCH" {
 		t.Fatal("cold readback forged match")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
