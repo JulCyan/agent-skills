@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { loadPolicy, scanGitIndex, scanMetadataText, scanPaths } from '../scan-public.mjs';
@@ -57,8 +58,8 @@ test('operator forbidden values match multi-word content and tracked path names'
     forbiddenTokens: [forbidden],
   });
   assert.deepEqual(findings, [
+    { path: '<redacted>', rule: 'operator-forbidden-token' },
     { path: 'notes/content.md', rule: 'operator-forbidden-token' },
-    { path: 'notes/private project name/placeholder.md', rule: 'operator-forbidden-token' },
   ]);
 });
 
@@ -175,4 +176,60 @@ test('provider rejects a malformed skills lock', async () => {
   assert.deepEqual(findings, [
     { path: 'skills-lock.json', rule: 'invalid-project-skill-lock' },
   ]);
+});
+
+test('path checks cover binary files and avoid exposing identifiers in any finding', async () => {
+  const email = ['author', 'example.test'].join('@');
+  const root = await fixture({
+    ['alpha/' + email + '.bin']: Buffer.from([0, 1]),
+    'beta/ＤＥＭＯ-SCOPE/data.bin': Buffer.from([0, 2]),
+    'gamma/demo-scope/readme.md': 'ordinary content',
+  });
+  await execFileAsync('git', ['init', '--quiet'], { cwd: root });
+  await execFileAsync('git', ['add', '.'], { cwd: root });
+  for (const scan of [scanPaths, scanGitIndex]) {
+    const findings = await scan(root, await loadPolicy(policyPath), { forbiddenTokens: ['demo-scope'] });
+    assert.deepEqual(new Set(findings.map((item) => item.rule)), new Set(['personal-email', 'operator-forbidden-token']));
+    assert.ok(findings.every((item) => item.path === '<redacted>'));
+  }
+});
+
+test('sensitive names and tracked run artifacts are blocked before requesting their blobs', async () => {
+  const root = await fixture({});
+  await execFileAsync('git', ['init', '--quiet'], { cwd: root });
+  // Register unavailable objects. Reading any of them would fail the test.
+  for (const file of ['.runtime/run/result.json', '.codex/sessions/example.jsonl', 'example/credentials.json']) {
+    await execFileAsync('git', ['update-index', '--add', '--info-only', '--cacheinfo',
+      '100644', 'd'.repeat(40), file], { cwd: root });
+  }
+  const findings = await scanGitIndex(root, await loadPolicy(policyPath));
+  assert.deepEqual(new Set(findings.map((item) => item.rule)), new Set(['internal-evidence-path', 'forbidden-sensitive-file']));
+  assert.ok(findings.every((item) => item.path === '<redacted>'));
+});
+
+test('metadata recognizes Linux paths, JSON IDs, custom data IDs and emails followed by punctuation', async () => {
+  const policy = await loadPolicy(policyPath);
+  for (const [value, rule] of [
+    [['/ho', 'me/demo/project'].join(''), 'personal-absolute-path'],
+    [JSON.stringify({ themeId: '4'.repeat(12) }), 'real-target-id'],
+    ['gid://shopify/Metaobject/' + '4'.repeat(10), 'real-target-id'],
+    [['author', 'example.test: review'].join('@'), 'personal-email'],
+  ]) {
+    assert.deepEqual(scanMetadataText('<pr>', value, policy), [{ path: '<pr>', rule }]);
+  }
+});
+
+test('incomplete CLI scans return a failure without disclosing the input path', async () => {
+  const root = await fixture({});
+  await assert.rejects(
+    execFileAsync(process.execPath, [
+      fileURLToPath(new URL('../scan-public.mjs', import.meta.url)), '--root', path.join(root, 'missing'),
+    ]),
+    (error) => {
+      assert.equal(error.code, 1);
+      assert.equal(error.stdout, '');
+      assert.deepEqual(JSON.parse(error.stderr), { status: 'BLOCKED', reason: 'scan-incomplete' });
+      return true;
+    },
+  );
 });
