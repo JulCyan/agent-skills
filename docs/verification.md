@@ -34,5 +34,7 @@ requires five-run evidence under an explicit protocol; that evidence stays
 outside Git.
 
 User-facing installation examples intentionally use unpinned `npx skills` so
-consumers receive supported fixes. Acceptance tests pin `skills@1.5.21` so a
-test result is attributable to one exact CLI version.
+consumers receive supported fixes. Discovery and the full installation suite
+pin `skills@1.5.21` for version 1 project locks. A separate copy-install
+test uses `skills@1.10.1` to verify version 2 locks, text line endings,
+binary content and drift without modifying the generated lock.

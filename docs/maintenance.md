@@ -15,11 +15,25 @@ node scripts/verify-installed-skill.mjs \
   --skill <skill-name>
 ```
 
-The verifier returns `MATCH`, `DRIFT`, or `NEEDS_SETUP`. Fixes are made here,
+| Result | Exit | What to do |
+| --- | --- | --- |
+| `MATCH` | 0 | The checked content agrees with the project lock. Verify the source and permissions separately. |
+| `DRIFT` | 1 | Review local changes before replacing or updating the copy. |
+| `NEEDS_SETUP` | 2 | Check the reported reason, lock format, Skill name and copy layout. A missing hash cannot establish drift. |
+
+The checker reads project lock versions 1 and 2 without rewriting either.
+Version 2 normalizes CRLF in files without a NUL byte. It ignores
+`metadata.json`, `.git`, `__pycache__` and `__pypackages__`. Version 1 keeps
+line endings and ignores `.git` and `node_modules` directories. The checker
+does not try a different algorithm after a mismatch.
+
+Fixes are made here,
 validated from a fresh tracked snapshot, and then installed into consumers at
 an explicit reviewed ref. Installed copies are not edited as a substitute for
 provider changes.
 
 The current verifier checks the Skills CLI universal copy at
-`.agents/skills/<skill-name>`. Agent-specific symlinks or projections are owned
-by the Skills CLI and are not independent provider copies.
+`.agents/skills/<skill-name>`. Use a project copy install with
+`--copy`. The verifier rejects linked lock files, linked installation
+directories and links within the checked copy. Agent-specific projections
+are managed separately by the Skills CLI.

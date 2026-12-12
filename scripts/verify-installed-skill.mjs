@@ -1,41 +1,54 @@
 #!/usr/bin/env node
 
 import { createHash } from 'node:crypto';
-import { readFile, readdir, realpath, stat } from 'node:fs/promises';
+import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-async function collectFiles(baseDir, currentDir, results) {
-  const entries = await readdir(currentDir, { withFileTypes: true });
-  await Promise.all(
-    entries.map(async (entry) => {
-      const fullPath = path.join(currentDir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name === '.git' || entry.name === 'node_modules') {
-          return;
-        }
-        await collectFiles(baseDir, fullPath, results);
-        return;
+const ignoredDirectories = {
+  1: new Set(['.git', 'node_modules']),
+  2: new Set(['.git', '__pycache__', '__pypackages__']),
+};
+
+async function collectFiles(base, current, version, files) {
+  for (const entry of await readdir(current, { withFileTypes: true })) {
+    if (entry.isSymbolicLink()) throw new Error('unexpected link in copied Skill');
+    if (version === 2 && entry.name === 'metadata.json') continue;
+
+    const absolute = path.join(current, entry.name);
+    if (entry.isDirectory()) {
+      if (!ignoredDirectories[version].has(entry.name)) {
+        await collectFiles(base, absolute, version, files);
       }
-      if (entry.isFile()) {
-        results.push({
-          relativePath: path.relative(baseDir, fullPath).split(path.sep).join('/'),
-          content: await readFile(fullPath),
-        });
-      }
-    }),
-  );
+    } else if (entry.isFile()) {
+      const name = path.relative(base, absolute).replaceAll('\\', '/');
+      files.push({ name, absolute, bytes: Buffer.from(name) });
+    } else {
+      throw new Error('unsupported file in copied Skill');
+    }
+  }
 }
 
-export async function computeSkillFolderHash(skillDir) {
+export async function computeSkillFolderHash(skillDir, version = 1) {
+  if (version !== 1 && version !== 2) throw new Error('unsupported lock version');
   const files = [];
-  await collectFiles(skillDir, skillDir, files);
-  files.sort((left, right) => left.relativePath.localeCompare(right.relativePath));
+  await collectFiles(skillDir, skillDir, version, files);
+  files.sort(version === 1
+    ? (a, b) => a.name.localeCompare(b.name)
+    : (a, b) => a.bytes.compare(b.bytes));
 
   const hash = createHash('sha256');
   for (const file of files) {
-    hash.update(file.relativePath);
-    hash.update(file.content);
+    let content = await readFile(file.absolute);
+    hash.update(file.bytes);
+    if (version === 2) {
+      // Preserve arbitrary bytes. Only non-binary CRLF contributes as LF.
+      if (!content.includes(0) && content.includes('\r\n')) {
+        content = Buffer.from(content.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+      }
+      hash.update('\0' + content.length + '\0');
+    }
+    hash.update(content);
   }
   return hash.digest('hex');
 }
@@ -45,18 +58,23 @@ function needsSetup(skillName, reason) {
 }
 
 export async function verifyInstalledSkill({ projectRoot, skillName }) {
-  if (!projectRoot || !skillName) {
-    return needsSetup(skillName ?? '', 'invalid-arguments');
+  if (typeof projectRoot !== 'string' || !projectRoot ||
+      typeof skillName !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(skillName)) {
+    return needsSetup('', 'invalid-arguments');
   }
 
   let lockBody;
   try {
-    lockBody = await readFile(path.join(projectRoot, 'skills-lock.json'), 'utf8');
+    const lockPath = path.join(projectRoot, 'skills-lock.json');
+    if (!(await lstat(lockPath)).isFile()) {
+      return needsSetup(skillName, 'lockfile-not-regular');
+    }
+    lockBody = await readFile(lockPath, 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT') {
       return needsSetup(skillName, 'lockfile-missing');
     }
-    throw error;
+    return needsSetup(skillName, 'lockfile-unreadable');
   }
 
   let lock;
@@ -75,24 +93,34 @@ export async function verifyInstalledSkill({ projectRoot, skillName }) {
     return needsSetup(skillName, 'lockfile-invalid');
   }
 
-  const entry = lock.skills[skillName];
-  if (!entry || typeof entry.computedHash !== 'string') {
+  if (lock.version !== 1 && lock.version !== 2) {
+    return needsSetup(skillName, 'lock-version-unsupported');
+  }
+  if (!Object.hasOwn(lock.skills, skillName)) {
     return needsSetup(skillName, 'lock-entry-missing');
   }
+  const entry = lock.skills[skillName];
+  if (typeof entry?.computedHash !== 'string' || !/^[a-f0-9]{64}$/.test(entry.computedHash)) {
+    return needsSetup(skillName, 'lock-entry-invalid');
+  }
 
-  const skillDir = path.join(projectRoot, '.agents', 'skills', skillName);
+  let actualHash;
   try {
-    if (!(await stat(skillDir)).isDirectory()) {
-      return needsSetup(skillName, 'installed-copy-missing');
+    let dir = projectRoot;
+    for (const component of ['.agents', 'skills', skillName]) {
+      dir = path.join(dir, component);
+      const info = await lstat(dir);
+      if (info.isSymbolicLink()) return needsSetup(skillName, 'installed-copy-linked');
+      if (!info.isDirectory()) return needsSetup(skillName, 'installed-copy-missing');
     }
+    actualHash = await computeSkillFolderHash(dir, lock.version);
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
       return needsSetup(skillName, 'installed-copy-missing');
     }
-    throw error;
+    return needsSetup(skillName, 'installed-copy-unreadable');
   }
 
-  const actualHash = await computeSkillFolderHash(skillDir);
   if (actualHash !== entry.computedHash) {
     return {
       status: 'DRIFT',
