@@ -37,3 +37,24 @@ The current verifier checks the Skills CLI universal copy at
 `--copy`. The verifier rejects linked lock files, linked installation
 directories and links within the checked copy. Agent-specific projections
 are managed separately by the Skills CLI.
+
+## Keeping Skill guides usable after installation
+
+Use relative links from the document that contains them. Include the target
+in the same Skill and match the case of the installed name. For example,
+the [input guide](../skills/shopify-media-sync/references/input-guide.md)
+uses `../SKILL.md` to link back to its entry document.
+Use simple headings such as `## First run` for fragments like `#first-run`.
+Encode spaces and parentheses in filenames as `%20`, `%28` and `%29`.
+
+Stage the intended files and run `node --test scripts/tests/sandbox-install.test.mjs`.
+The test checks a fresh copy of the staged tree. It reports the source
+document, line and reason for each broken local link. For `missing-target`,
+check the spelling and staged files. For `missing-heading`, check the title.
+Keep paths within the Skill for `outside-skill` and fix malformed percent
+escapes for `invalid-link`.
+
+The check covers single-line inline links and images in visible Markdown
+files, local directories, and fragments on plain headings that start with
+`#`. It skips fenced examples, inline code and external websites. Check
+reference-style links, HTML and custom anchors separately.

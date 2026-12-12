@@ -16,6 +16,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { checkInstalledDocs } from './installed-docs.mjs';
 import { verifyInstalledSkill } from '../verify-installed-skill.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -148,6 +149,12 @@ test(
       })).status,
       'MATCH',
     );
+
+    for (const name of Object.keys(lock.skills)) {
+      assert.match(name, /^[a-z0-9-]+$/);
+      const issues = await checkInstalledDocs(path.join(consumer, '.agents', 'skills', name));
+      assert.deepEqual(issues, [], name + ' ' + JSON.stringify(issues));
+    }
 
     const wrapper = path.join(
       consumer,
