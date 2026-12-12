@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -199,4 +199,83 @@ test('CLI fails closed when required arguments are missing', async () => {
     reason: 'invalid-arguments',
   });
   assert.equal(result.stderr, '');
+});
+
+test('Skills CLI 1.10.1 copy verifies with its original v2 lock, including binary and UTF-8 files',
+  { timeout: 90_000 }, async (t) => {
+    const root = await temporaryDirectory(t);
+    const source = path.join(root, 'provider', 'skills', 'example');
+    const project = path.join(root, 'consumer');
+    await mkdir(project);
+    await writeTree(source, {
+      'SKILL.md': '---\nname: example\ndescription: Test a synthetic copy.\n---\nExample\n',
+      'references/é.txt': 'one\r\ntwo\r\n',
+      'assets/sample.bin': Buffer.from([0, 13, 10]),
+      'Z.txt': '示例\n',
+    });
+    await execFileAsync('git', ['init', '--quiet'], { cwd: project });
+    await execFileAsync('npx', [
+      '--yes', 'skills@1.10.1', 'add', path.join(root, 'provider'),
+      '--agent', 'codex', '--skill', 'example', '--copy', '--yes',
+    ], { cwd: project, env: { ...process.env, DISABLE_TELEMETRY: '1' } });
+    const lockPath = path.join(project, 'skills-lock.json');
+    const original = await readFile(lockPath, 'utf8');
+    assert.equal(JSON.parse(original).version, 2);
+    const check = async (expected) => {
+      const result = await runCLI(project, 'example');
+      assert.equal(JSON.parse(result.stdout).status, expected);
+      assert.equal(result.code, expected === 'MATCH' ? 0 : 1);
+      assert.equal(await readFile(lockPath, 'utf8'), original);
+    };
+    await check('MATCH');
+    const copy = path.join(project, '.agents', 'skills', 'example');
+    await writeTree(copy, {
+      'references/é.txt': 'one\ntwo\n',
+      'metadata.json': '{}',
+      '__pycache__/generated': 'cache',
+      '__pypackages__/generated': 'cache',
+    });
+    await check('MATCH');
+    await writeTree(copy, { 'assets/sample.bin': Buffer.from([0, 10]) });
+    await check('DRIFT');
+    await writeTree(copy, { 'assets/sample.bin': Buffer.from([0, 13, 10]), 'node_modules/extra': 'extra' });
+    await check('DRIFT');
+  });
+
+test('verifier never guesses an algorithm or trusts malformed digests', async (t) => {
+  const project = await temporaryDirectory(t);
+  const copy = path.join(project, '.agents/skills/example');
+  await writeTree(copy, { 'SKILL.md': 'alpha\r\n' });
+  const v1 = await computeSkillFolderHash(copy);
+  const verify = async (version, computedHash) => {
+    await writeFile(path.join(project, 'skills-lock.json'), JSON.stringify({
+      version, skills: { example: { computedHash } },
+    }));
+    return verifyInstalledSkill({ projectRoot: project, skillName: 'example' });
+  };
+  assert.equal((await verify(2, v1)).status, 'DRIFT');
+  assert.equal((await verify(3, v1)).reason, 'lock-version-unsupported');
+  assert.equal((await verify(1, 'invalid')).reason, 'lock-entry-invalid');
+  assert.equal((await verify(2, '')).status, 'NEEDS_SETUP');
+});
+
+test('only plain project copies and safe Skill names can match', async (t) => {
+  const project = await temporaryDirectory(t);
+  const dir = path.join(project, '.agents/skills');
+  const copy = path.join(dir, 'example');
+  await writeTree(copy, { 'SKILL.md': 'example\n' });
+  const hash = await computeSkillFolderHash(copy);
+  const check = (skillName) => verifyInstalledSkill({ projectRoot: project, skillName });
+  for (const name of ['../example', '.', 'sub/example', 'sub\\example']) {
+    assert.equal((await check(name)).reason, 'invalid-arguments');
+  }
+  await writeLock(project, 'linked', hash);
+  await symlink(copy, path.join(dir, 'linked'), 'dir');
+  assert.equal((await check('linked')).status, 'NEEDS_SETUP');
+  await writeLock(project, 'example', hash);
+  await symlink('SKILL.md', path.join(copy, 'link'));
+  assert.equal((await check('example')).status, 'NEEDS_SETUP');
+  await rm(path.join(project, 'skills-lock.json'));
+  await symlink(path.join(copy, 'SKILL.md'), path.join(project, 'skills-lock.json'));
+  assert.equal((await check('example')).reason, 'lockfile-not-regular');
 });
