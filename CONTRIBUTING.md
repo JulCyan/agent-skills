@@ -35,6 +35,18 @@ transcripts and copied logs. Keep private material out of **every** commit.
 Removing it in a later commit leaves it in history. Review binary assets
 manually because the scanner checks their paths only.
 
+Keep the feature under test when replacing a name. For example,
+`product.example2_alt` exercises a numeric suffix and an underscore.
+Use the same synthetic key in the CLI guide, test inputs, expected asset paths
+and specifications. File stems and template suffixes deserve a separate check
+even when no domain or numeric ID appears.
+
+Before pushing, include distinctive resource names in the private
+`AGENT_SKILLS_FORBIDDEN_TOKENS` environment value (comma or newline separated)
+and run `npm run scan:public` after staging. Keep the list out of tracked files,
+shell history and logs. A clean scan only covers the supplied terms and built-in
+rules.
+
 Performance fixtures use synthetic `example.test` targets. Real target URLs,
 raw browser reports, and collected evidence bundles stay outside Git.
 

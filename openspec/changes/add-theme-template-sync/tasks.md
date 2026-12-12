@@ -125,8 +125,8 @@ func (d Document) CanonicalSHA256() (string, error)
 
 ### Steps
 
-- [x] 先用 table-driven tests 覆盖 `page.example`、`product.lp4`、
-  `product.lx2_42w`、`collection.example`、`customers/account`、deprecated `--page` alias、
+- [x] 先用 table-driven tests 覆盖 `page.example`、`product.example2`、
+  `product.example2_alt`、`collection.example`、`customers/account`、deprecated `--page` alias、
   双入口冲突，以及多层/空 segment/backslash/absolute/`..`/`.json`/`templates/` 注入。
 - [x] 实现只返回 `templates/<key>.json` 的 `TemplateKey`；warning 只用于 alias，不建立
   Page 专属模型。

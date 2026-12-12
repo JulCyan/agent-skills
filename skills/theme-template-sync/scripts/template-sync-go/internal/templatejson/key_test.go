@@ -22,15 +22,15 @@ func TestParseTemplateKey(t *testing.T) {
 		},
 		{
 			name:      "product template",
-			template:  "product.lp4",
-			want:      "product.lp4",
-			wantAsset: "templates/product.lp4.json",
+			template:  "product.example2",
+			want:      "product.example2",
+			wantAsset: "templates/product.example2.json",
 		},
 		{
 			name:      "product template with underscore",
-			template:  "product.lx2_42w",
-			want:      "product.lx2_42w",
-			wantAsset: "templates/product.lx2_42w.json",
+			template:  "product.example2_alt",
+			want:      "product.example2_alt",
+			wantAsset: "templates/product.example2_alt.json",
 		},
 		{
 			name:      "collection template",

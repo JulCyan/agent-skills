@@ -59,7 +59,7 @@ identities、before hashes、template/mode/section/field 与 allow-remove 决策
 进入写入阶段；不接受 `last`、mtime 或隐式“最近一次 run”。
 
 `--template` 是通用入口，接受不带 `templates/` 前缀和 `.json` 后缀的 template key，
-例如 `page.example`、`product.lp4`、`collection.example` 或 `customers/account`。实现将
+例如 `page.example`、`product.example2`、`collection.example` 或 `customers/account`。实现将
 其规范化为且只能为 `templates/<key>.json`；允许 Shopify 的一个受控子目录层级，拒绝
 更多层级、空 segment、backslash、`..`、绝对路径、重复 `templates/` 与 `.json` 后缀。
 保留 `--page <name>` 作为 deprecated alias，并严格映射为 `--template page.<name>`；

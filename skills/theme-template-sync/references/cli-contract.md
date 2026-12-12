@@ -28,7 +28,7 @@ launcher 按显式 `THEME_TEMPLATE_SYNC_BINARY`、临时编译 bundled Go source
 ```
 
 - `--template` 接受不带 `templates/` 与 `.json` 的 key，例如 `page.example`、
-  `product.lp4`、`product.lx2_42w`、`collection.example`、`index` 或受控单层子目录
+  `product.example2`、`product.example2_alt`、`collection.example`、`index` 或受控单层子目录
   `customers/account`。
 - deprecated `--page example` 严格映射为 `--template page.example`；不能与
   `--template` 同用。

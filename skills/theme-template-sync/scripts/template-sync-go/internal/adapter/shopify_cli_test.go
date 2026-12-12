@@ -176,7 +176,7 @@ func TestShopifyCLIAdapter_ReadTemplateUsesOneAsset(t *testing.T) {
 	t.Parallel()
 
 	theme := ResolvedTheme{Store: "store-one", ID: "101", Name: "Target", Role: "unpublished"}
-	key := templatejson.TemplateKey("product.lp4")
+	key := templatejson.TemplateKey("product.example2")
 	wantBody := []byte("/* remote */\n{\"sections\":{},\"order\":[]}")
 	runner := &fakeRunner{run: func(_ string, args []string, _ string) ([]byte, error) {
 		root := flagValue(t, args, "--path")
@@ -203,7 +203,7 @@ func TestShopifyCLIAdapter_ReadTemplateUsesOneAsset(t *testing.T) {
 		"--path", flagValue(t, runner.calls[0].args, "--path"),
 		"--store", "store-one",
 		"--theme", "101",
-		"--only", "templates/product.lp4.json",
+		"--only", "templates/product.example2.json",
 		"--nodelete",
 	}
 	if !reflect.DeepEqual(runner.calls[0].args, wantArgs) {
