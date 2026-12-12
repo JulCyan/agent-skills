@@ -121,6 +121,12 @@ English and Simplified Chinese presentation without changing evidence or JSON.
   personal paths, real-looking target IDs, and operator-supplied prohibited
   identifiers.
 
+## Interaction checks
+
+Use the [interaction acceptance guide](docs/interaction-acceptance.md) to
+test mouse, keyboard and touch behavior separately. The optional browser
+exercise reproduces failed requests and out-of-order responses offline.
+
 ## Development
 
 Requirements:
