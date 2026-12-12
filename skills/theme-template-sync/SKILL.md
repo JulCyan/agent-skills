@@ -13,6 +13,16 @@ description: Use when an agent must plan, preview, execute, or explain scoped sy
 需要构造命令或解释 flags 时读取 [cli-contract.md](references/cli-contract.md)；判断终态、
 失败与恢复动作时读取 [result-contract.md](references/result-contract.md)。
 
+## 首次使用
+
+在项目根目录运行 `.agents/skills/theme-template-sync/scripts/theme-template-sync.sh --help`。
+其它安装位置按实际路径调整。需要 POSIX shell 和 Go 1.25.1+ 或可信的
+`THEME_TEMPLATE_SYNC_BINARY`。此命令只展示用法，不需要登录。
+
+准备计划时，先给出模板键、范围、来源店铺与主题、每个目标店铺与主题。比如“只比较
+`page.example` 中 `banner` Section 的 `custom_css`”还缺两端身份。
+真实 `plan` 会通过已登录的 Shopify CLI 读取主题，先确认读权限和范围。
+
 ## 权限与安全边界
 
 - 默认只运行 `plan` 或 `apply` preview；没有用户对当前 plan SHA、source、targets、scope

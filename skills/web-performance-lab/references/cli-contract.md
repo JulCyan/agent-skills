@@ -8,7 +8,7 @@
 <skill-dir>/scripts/webperf [--json] <command>
 ```
 
-相对 URL 以外的路径均按调用者 cwd 解析。launcher 将 Skill 自带 Go module 构建到唯一临时目录、运行后清理。缺少 Go 时 launcher 输出稳定 `NEEDS_SETUP` JSON 并以 2 退出；它不会输出本机绝对路径。
+相对 URL 以外的路径均按调用者 cwd 解析。launcher 将 Skill 自带 Go module 构建到唯一临时目录、运行后清理。缺少 Node.js 22.19+ 或 Go 1.25.1+ 时 launcher 输出稳定 `NEEDS_SETUP` JSON 并以 2 退出；它不会输出本机绝对路径。
 
 运行 wrapper 需要本机 Node.js；bundled-source execution 需要符合 `go.mod` 要求的 Go 1.25.1+，且不会自动下载 toolchain。locked engine 另外需要 npm、Node.js 22.19+ 及可识别的 Chrome/Chromium。
 
@@ -73,7 +73,7 @@ Managed commands 输出：
 | --- | --- | --- | ---: |
 | `OK` | envelope / summary / attempt | 命令、分析或 attempt 成功；compare verdict 仍在 `data.overall` | 0 |
 | `INVALID_INPUT` | envelope | 命令、flag、profile、URL 或目录参数无效 | 2 |
-| `NEEDS_SETUP` | envelope | locked engine、Node、Chrome 或安装条件未就绪 | 3；launcher 缺 Go 为 2 |
+| `NEEDS_SETUP` | envelope | locked engine、Node、Chrome 或安装条件未就绪 | 3；launcher 缺 Node 或 Go 为 2 |
 | `INTERRUPTED` | envelope / attempt | 收到取消或超时 | 130（attempt 无独立 exit） |
 | `PARTIAL` | envelope / summary / attempt | 至少一个 collect attempt 未完整成功；不可比较 | 1（attempt 无独立 exit） |
 | `INCONCLUSIVE` | envelope | aggregate 缺失、bundle 不完整或证据无效 | 1 |

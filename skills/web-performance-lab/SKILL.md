@@ -7,6 +7,10 @@ description: Use when repeatable Lighthouse measurements are needed for a public
 
 用 Skill 目录内的 `scripts/webperf` 执行命令。它提供合成实验室测量；`desktop-observed-v1` 只是本机未模拟节流的 observed run，不是 field data、CrUX 或 RUM。
 
+首次安装可从项目根目录运行 `.agents/skills/web-performance-lab/scripts/webperf --json profiles list`。
+其它安装位置按实际路径调整。需要 POSIX shell、Node.js 22.19+ 和 Go 1.25.1+。
+预期列出三个 profile，无需 Chrome、安装引擎或访问目标页面。
+
 ## 测量纪律
 
 - 正式验收使用一次 `collect --runs 5` 生成的一个 bundle；禁止把单次分数当成结论，也不要把 5 次测量拆成 5 个 bundle。

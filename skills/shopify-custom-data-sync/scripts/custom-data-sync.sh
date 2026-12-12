@@ -16,7 +16,11 @@ CUSTOM_DATA_SYNC_CALLER_CWD=$PWD
 export CUSTOM_DATA_SYNC_CALLER_CWD
 
 if [ -n "${CUSTOM_DATA_SYNC_BINARY:-}" ]; then
-  if [ ! -x "$CUSTOM_DATA_SYNC_BINARY" ]; then
+  case "$CUSTOM_DATA_SYNC_BINARY" in
+    */*) ;;
+    *) CUSTOM_DATA_SYNC_BINARY=./$CUSTOM_DATA_SYNC_BINARY ;;
+  esac
+  if [ ! -f "$CUSTOM_DATA_SYNC_BINARY" ] || [ ! -x "$CUSTOM_DATA_SYNC_BINARY" ]; then
     printf '%s\n' '{"schemaVersion":1,"command":"launcher","status":"NEEDS_SETUP","reason":"trusted-binary-not-executable"}'
     exit 2
   fi
@@ -36,7 +40,8 @@ if command -v go >/dev/null 2>&1; then
   trap cleanup_build 0
   if ! (
     cd "$SCRIPT_DIR/custom-data-sync-go"
-    GOFLAGS= GOTOOLCHAIN=local GOWORK=off \
+    unset GOOS GOARCH GOEXPERIMENT GOAMD64 GOARM GOARM64 GO386 GOTMPDIR
+    GOENV=off GOFLAGS= GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0 GOPROXY=off \
       go build -o "$TASK_BUILD_BINARY" ./cmd/custom-data-sync >/dev/null 2>&1
   ); then
     printf '%s\n' '{"schemaVersion":1,"command":"launcher","status":"NEEDS_SETUP","reason":"bundled-go-build-failed"}'

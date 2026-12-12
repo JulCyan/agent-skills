@@ -5,13 +5,14 @@ The acceptance suite checks these boundaries:
 - the public-content scanner checks the working tree, exact Git index blobs,
   tracked paths, and Git metadata and returns `PASS`;
 - Node launcher and installation-governance tests pass;
-- all three complete Go module test suites pass;
-- all three POSIX wrappers pass shell syntax validation;
+- all complete Go module test suites pass;
+- all POSIX wrappers pass shell syntax validation;
 - every OpenSpec change passes strict validation;
-- `npx skills@1.5.21 --list` finds exactly `shopify-media-sync`,
-  `theme-template-sync`, and `web-performance-lab`;
-- a tracked Git archive copy-installs exactly three Skills into a disposable
-  consumer and verifies all three lock hashes;
+- `npx skills@1.5.21 add . --list` exposes the expected product Skills only;
+- a tracked Git archive copy-installs each Skill into a disposable consumer
+  and verifies the installed folder hashes against the generated lock;
+- the installed custom data wrapper runs `--help`. A separate copied instance
+  plans and inspects synthetic snapshot changes and rejects their execution;
 - the installed media wrapper runs `--help`, JSON `doctor`, `plan`, and
   `inspect` outside the repository;
 - the installed theme template wrapper runs `--help` outside the repository

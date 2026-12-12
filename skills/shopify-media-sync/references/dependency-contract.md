@@ -8,7 +8,7 @@ launcher 按以下顺序选择确定性 executor：
 
 1. 显式 `SHOPIFY_MEDIA_SYNC_BINARY`，且文件可执行；
 2. `runtime.json` 固定 tag/platform 所声明、SHA-256 匹配的缓存或 Release asset；
-3. 本机存在 `go` 时，从 Skill 自带源码构建到私有 cache；
+3. 本机存在 Go 1.25.1+ 时，从 Skill 自带源码构建到私有 cache；
 4. 否则返回 exit code `2` 和结构化 `NEEDS_SETUP`。
 
 禁止把 `latest`、缺少 digest、未列入 manifest 的 platform 或下载校验失败的 asset 当作可信 executor。`runtime.json` 为 `unpublished` 时，无 Go 用户尚不能走 Release 路径；不得宣称已经达到非技术用户开箱即用。

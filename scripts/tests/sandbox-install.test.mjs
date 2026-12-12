@@ -37,6 +37,7 @@ async function doesNotExist(target) {
 function scrubShopifyCredentials(environment) {
   const scrubbed = { ...environment };
   for (const key of [
+    'SHOPIFY_MEDIA_SYNC_BINARY',
     'SHOPIFY_ACCESS_TOKEN',
     'SHOPIFY_ADMIN_ACCESS_TOKEN',
     'SHOPIFY_API_KEY',
@@ -159,6 +160,10 @@ test(
     const runtimeEnvironment = scrubShopifyCredentials({
       ...process.env,
       SHOPIFY_MEDIA_SYNC_CACHE_DIR: cache,
+      MEDIA_SYNC_CALLER_CWD: path.join(root, 'stale directory'),
+      GOFLAGS: '-invalid-caller-flag',
+      GOWORK: path.join(root, 'absent.work'),
+      GOOS: 'invalid-target',
     });
     const { stdout: helpOutput } = await execFileAsync(wrapper, ['--help'], {
       cwd: caller,

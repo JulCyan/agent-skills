@@ -80,6 +80,7 @@ test('bundled Go executor preserves application usage exit status', async () => 
         GOFLAGS: '-synthetic-flag-must-not-be-inherited',
         GOTOOLCHAIN: 'synthetic-invalid-toolchain',
         GOWORK: '/stale/go.work',
+        GOOS: 'invalid-target',
         THEME_TEMPLATE_SYNC_BINARY: '',
       },
     }),
