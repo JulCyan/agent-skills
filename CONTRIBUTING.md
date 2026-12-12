@@ -3,6 +3,10 @@
 This repository uses an OpenSpec change under `openspec/changes/` for behavior
 or architecture updates. Product Skills belong under `skills/<skill-name>`.
 
+For external writes, review how an interrupted operation can be reconciled
+without repeating a successful delivery. The [recovery guide (中文)](docs/delivery-recovery.md)
+includes a decision table and examples with fake adapters.
+
 Before submitting a change:
 
 ```bash

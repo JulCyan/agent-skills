@@ -123,3 +123,7 @@ installable products.
 See [publication status](PUBLICATION_STATUS.md),
 [installation verification](docs/verification.md), and
 [maintenance rules](docs/maintenance.md).
+
+For workflows that write to external systems, see the
+[delivery and recovery guide (中文)](docs/delivery-recovery.md).
+It includes a scheduled job exercise and local failure tests.
