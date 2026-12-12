@@ -1,0 +1,4 @@
+interface:
+  display_name: "Artifact Verify"
+  short_description: "Compare local build artifacts and delivery copies"
+  default_prompt: "Use $artifact-verify to compare the reviewed build and the received copy locally and report any differences."

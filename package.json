@@ -9,7 +9,7 @@
   },
   "scripts": {
     "scan:public": "node scripts/scan-public.mjs",
-    "test:node": "node --test scripts/tests/*.test.mjs",
+    "test:node": "node --test scripts/tests/*.test.mjs skills/artifact-verify/scripts/*.test.mjs",
     "test:go:media-sync": "cd skills/shopify-media-sync/scripts/media-sync-go && go test ./...",
     "test:go:theme-template-sync": "cd skills/theme-template-sync/scripts/template-sync-go && go test ./...",
     "test:go:webperf": "cd skills/web-performance-lab/scripts/webperf-go && go test ./...",

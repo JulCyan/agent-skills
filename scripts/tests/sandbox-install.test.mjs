@@ -16,6 +16,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { assertProducts, products } from './product-catalog.mjs';
 import { verifyInstalledSkill } from '../verify-installed-skill.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -53,7 +54,7 @@ function scrubShopifyCredentials(environment) {
 }
 
 test(
-  'tracked snapshot installs four self-contained Skills into a disposable sandbox',
+  'tracked snapshot installs self-contained Skills into a disposable sandbox',
   { timeout: 120_000 },
   async (t) => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'agent-skills-sandbox-install-'));
@@ -103,50 +104,38 @@ test(
       },
     );
     const installOutput = `${installStdout}\n${installStderr}`;
-    assert.match(installOutput, /Found 4 skills\b/);
-    assert.match(installOutput, /Installed 4 skills\b/);
-    assert.match(installOutput, /\bshopify-media-sync\b/);
-    assert.match(installOutput, /\btheme-template-sync\b/);
-    assert.match(installOutput, /\bweb-performance-lab\b/);
-
-    assert.match(installOutput, /\bshopify-custom-data-sync\b/);
-
+    assertProducts(installOutput, true);
     const lock = JSON.parse(await readFile(path.join(consumer, 'skills-lock.json'), 'utf8'));
-    const customEntry = lock.skills['shopify-custom-data-sync'];
-    assert.match(customEntry.computedHash, /^[a-f0-9]{64}$/);
-    assert.equal((await verifyInstalledSkill({ projectRoot: consumer, skillName: 'shopify-custom-data-sync' })).status, 'MATCH');
+    assert.equal(lock.version, 1);
+    assert.deepEqual(Object.keys(lock.skills).sort(), products);
+    for (const skillName of products) {
+      const entry = lock.skills[skillName];
+      assert.equal(entry.sourceType, 'local');
+      assert.match(entry.computedHash, /^[a-f0-9]{64}$/);
+      const check = await verifyInstalledSkill({ projectRoot: consumer, skillName });
+      assert.equal(check.status, 'MATCH', skillName);
+    }
+
+    const artifact = path.join(consumer, '.agents/skills/artifact-verify');
+    const verifier = path.join(artifact, 'scripts/verify.mjs');
+    const example = await execFileAsync(process.execPath, [
+      verifier, '--actual', path.join(artifact, 'assets/sample.txt'),
+      '--sha256', '2660ff3847ca976956f3a020c3f5dfe1dfd9eed77a005c746d4927c8cb5d4b24',
+    ], { cwd: caller });
+    assert.equal(JSON.parse(example.stdout).status, 'MATCH');
+    await writeFile(path.join(caller, 'reviewed.txt'), 'sample');
+    await writeFile(path.join(caller, 'received.txt'), 'sample');
+    const args = [verifier, '--expected', 'reviewed.txt', '--actual', 'received.txt'];
+    const check = await execFileAsync(process.execPath, args, { cwd: caller });
+    assert.equal(JSON.parse(check.stdout).status, 'MATCH');
+    await writeFile(path.join(caller, 'received.txt'), 'changed');
+    await assert.rejects(execFileAsync(process.execPath, args, { cwd: caller }),
+      (error) => error.code === 1 && JSON.parse(error.stdout).status === 'DIFFERENT');
+    assert.equal(await readFile(path.join(caller, 'received.txt'), 'utf8'), 'changed');
+
     const customWrapper = path.join(consumer, '.agents/skills/shopify-custom-data-sync/scripts/custom-data-sync.sh');
     const { stdout: customHelp } = await execFileAsync(customWrapper, ['--help'], { cwd: caller, env: { ...process.env, CUSTOM_DATA_SYNC_BINARY: '' } });
     assert.match(customHelp, /Shopify Custom Data/);
-    const entry = lock.skills['shopify-media-sync'];
-    assert.equal(lock.version, 1);
-    assert.equal(entry.sourceType, 'local');
-    assert.match(entry.computedHash, /^[a-f0-9]{64}$/);
-    assert.equal(
-      (await verifyInstalledSkill({
-        projectRoot: consumer,
-        skillName: 'shopify-media-sync',
-      })).status,
-      'MATCH',
-    );
-    const templateEntry = lock.skills['theme-template-sync'];
-    assert.match(templateEntry.computedHash, /^[a-f0-9]{64}$/);
-    assert.equal(
-      (await verifyInstalledSkill({
-        projectRoot: consumer,
-        skillName: 'theme-template-sync',
-      })).status,
-      'MATCH',
-    );
-    const webPerformanceEntry = lock.skills['web-performance-lab'];
-    assert.match(webPerformanceEntry.computedHash, /^[a-f0-9]{64}$/);
-    assert.equal(
-      (await verifyInstalledSkill({
-        projectRoot: consumer,
-        skillName: 'web-performance-lab',
-      })).status,
-      'MATCH',
-    );
 
     const wrapper = path.join(
       consumer,

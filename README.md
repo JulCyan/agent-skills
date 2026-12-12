@@ -8,6 +8,8 @@ Status: **Public preview**
 
 ## Available Skills
 
+- `artifact-verify` — checks a local download against a trusted SHA-256 or
+  compares two files or directory trees and reports missing, extra and changed files.
 - `shopify-custom-data-sync` — plans, previews, executes and verifies scoped
   metafields and metaobjects, with reference dependencies, recipes and recovery.
 - `shopify-media-sync` — plans, previews, executes, inspects, and safely
@@ -23,6 +25,7 @@ Status: **Public preview**
 Install a Skill from the default branch once it appears in `npx skills add JulCyan/agent-skills --list`.
 
 ```bash
+npx skills add JulCyan/agent-skills --skill artifact-verify --copy
 npx skills add JulCyan/agent-skills --skill shopify-custom-data-sync --copy
 npx skills add JulCyan/agent-skills --skill shopify-media-sync --copy
 npx skills add JulCyan/agent-skills --skill theme-template-sync --copy
@@ -89,6 +92,20 @@ fingerprints. Raw evidence can contain target details and must remain outside
 Git. HTML is opt-in after evidence verification; normal collection, inspection,
 and comparison create no report artifact. Reports have deterministic built-in
 English and Simplified Chinese presentation without changing evidence or JSON.
+
+### `artifact-verify`
+
+Use Node.js 22.20+ with no extra packages. Try the
+[offline example](skills/artifact-verify/SKILL.md) or compare a reviewed
+build with an independent local copy from the project root.
+
+```bash
+node .agents/skills/artifact-verify/scripts/verify.mjs --expected ./build --actual ./readback
+```
+
+The result distinguishes `MATCH`, `DIFFERENT` and `BLOCKED`. Directory
+comparisons hide names by default. This local content check cannot establish
+provenance, a successful deployment or live behavior.
 
 ## Safety
 
