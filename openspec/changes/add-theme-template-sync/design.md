@@ -2,27 +2,14 @@
 
 ## 1. 设计选择
 
-采用 Skill 内独立 Go 执行器，以旧 Node.js 实现作为行为迁移来源，不扩展
-消费项目中未接通远端 adapter 的 Go `sync-page`。后者的窄结构只保留
-`sections` 与 `order`，会丢失未知顶层字段，不适合作为本能力的数据模型。
+Skill 内的 Go 执行器统一负责 JSON 变换、状态管理和回读。
+通过注入 adapter 支持离线测试，避免用户同时维护两个执行环境。
+模板可能包含未知顶层字段。若只解析 `sections` 和 `order` 再重建文档，
+即使只替换一个 Section，也可能丢失无关内容。因此保留完整语义文档，
+只对选定范围执行变换。
 
-备选方案及取舍：
-
-1. **独立 Go 执行器（采用）**：可生成单一确定性 binary，adapter 易于 fake，状态与
-   evidence 可以集中管理，同时保留成熟 Node 行为。
-2. **继续扩展 Next Go 实现（拒绝）**：把消费项目耦合和未完成 adapter 带回 provider
-   Skill，也违反本次不修改 Next 的边界。
-3. **Go 只负责 JSON 变换、Node 负责编排（拒绝）**：形成双运行时核心，增加安装、错误
-   传播与测试矩阵，却没有带来当前需求所需的独立能力。
-
-Go module 对齐仓库现有 Go 目标版本 `1.25.1`。实现优先使用标准库：固定的小型命令树
-使用 `flag`，依赖通过构造函数手工注入，不引入 Cobra、Viper 或 DI 框架。通用 Go
-编码、错误、安全和测试规范属于开发期 user-scope Skills；仓库只通过 `AGENTS.md`、
-OpenSpec、代码审查和可执行测试固化本项目特有约束，不 vendoring `.agents/skills`。
-
-产品标识采用 `theme-template-sync`。名称使用资源域与动作表达能力，不使用 `shopify-*`
-或 `*-for-shopify` 形式暗示 Shopify 官方归属；Shopify 适用范围保留在准确、可发现的
-description、文档与安装来源中，UI metadata 明确显示独立维护者。
+Go module 使用 Go 1.25.1 和标准库。命令行采用 `flag`，由构造函数传入依赖。
+`theme-template-sync` 是独立维护的工具，名称描述资源和动作，说明中标明适用平台。
 
 ## 2. 安装面与目录
 
@@ -142,7 +129,7 @@ planned document 使用完整 source semantic document，包含 source 的所有
 
 source Section 必须存在。target 已存在同 key 时，只替换该 Section value，不改变 target
 的其它 Sections、未知顶层字段或现有 order。target 缺少该 Section 时允许新增 Section，
-并沿用旧 Node 行为：优先插入 source order 中最近且也存在于 target order 的前驱之后，
+优先插入 source order 中最近且也存在于 target order 的前驱之后，
 没有可用前驱时追加；Section 已存在但 order 缺失时也按该规则补入。所有新增、删除、
 修改和 order 变化进入稳定 diff。
 
@@ -269,16 +256,3 @@ Go 测试与源码同目录，使用具名 table-driven subtests；独立用例�
 skill-creator validation、`npx skills` discovery/copy-install、跨 cwd 执行、公开内容扫描、
 严格 OpenSpec 校验与仓库 `npm test`。所有 fixtures 使用合成 store/theme/template，
 测试不得调用真实 Shopify。
-
-## 11. 旧 Node 行为迁移边界
-
-直接迁移或等价保留：通用 `--template`、deprecated `--page` alias、Shopify 前导注释解析、
-Section extract/replace、source predecessor order 插入、稳定 Section diff、canonical hash、
-removed gate、dry-run/execute、同店跨主题与跨店语义。
-
-重新组合的成熟邻接行为：旧 `sync-page` 写入后没有做 canonical readback；新实现将其
-audit canonical hash 与相邻 push/readback 模式组合为强制即时 readback。
-
-明确移除：golden/all/exclude 店铺默认值、真实域名/theme ID、自动 staging theme
-duplicate、`code/sections` Liquid 扫描、媒体 plan/视频清理、项目根 `tmp-sync`、业务
-backup/log 路径、项目 dotenv/Admin helper 与 shell command string 拼接。
