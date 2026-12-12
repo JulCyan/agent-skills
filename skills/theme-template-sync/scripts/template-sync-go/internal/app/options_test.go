@@ -14,7 +14,7 @@ func TestParsePlanOptions_PreservesExplicitTargetOrder(t *testing.T) {
 
 	caller := t.TempDir()
 	options, err := parsePlanOptions([]string{
-		"--template", "product.lp4",
+		"--template", "product.example2",
 		"--source-store", "store-source",
 		"--source-theme", "Source Theme",
 		"--target-store", "store-one",
@@ -37,8 +37,8 @@ func TestParsePlanOptions_PreservesExplicitTargetOrder(t *testing.T) {
 	if !reflect.DeepEqual(options.Targets, wantTargets) {
 		t.Fatalf("targets = %#v, want %#v", options.Targets, wantTargets)
 	}
-	if options.Template != "product.lp4" {
-		t.Fatalf("template = %q, want product.lp4", options.Template)
+	if options.Template != "product.example2" {
+		t.Fatalf("template = %q, want product.example2", options.Template)
 	}
 	wantScope := syncengine.Scope{
 		Mode:       syncengine.ModeField,

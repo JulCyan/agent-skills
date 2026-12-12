@@ -34,7 +34,7 @@ Page。
 
 #### Scenario: 解析不同资源类型
 
-- **WHEN** 用户分别传入 `page.example`、`product.lp4`、`collection.example` 与
+- **WHEN** 用户分别传入 `page.example`、`product.example2`、`collection.example` 与
   `customers/account`
 - **THEN** 系统分别解析为对应 `templates/*.json` 且使用相同同步流程
 
