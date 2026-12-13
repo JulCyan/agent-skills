@@ -39,6 +39,34 @@ func TestRun_Help(t *testing.T) {
 	}
 }
 
+func TestRun_CommandHelp(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"plan", "--help"}, []string{"--template", "--source-store", "--target-theme", "custom_css"}},
+		{[]string{"apply", "--execute", "-h"}, []string{"--plan", "--execute", "preview", "--allow-remove"}},
+	} {
+		t.Run(tt.args[0], func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			fake := adapter.NewFakeAdapter()
+			code := Run(t.Context(), tt.args, &out, &errOut, Dependencies{Adapter: fake})
+			if code != 0 || errOut.Len() != 0 || len(fake.Calls()) != 0 {
+				t.Fatalf("exit=%d stderr=%q calls=%d", code, errOut.String(), len(fake.Calls()))
+			}
+			for _, part := range tt.want {
+				if !strings.Contains(out.String(), part) {
+					t.Errorf("missing %q in help %q", part, out.String())
+				}
+			}
+			if code := Run(t.Context(), tt.args, io.Discard, io.Discard, Dependencies{}); code != 0 {
+				t.Errorf("help without an adapter returned %d", code)
+			}
+		})
+	}
+}
+
 func TestRun_UnknownCommand(t *testing.T) {
 	t.Parallel()
 

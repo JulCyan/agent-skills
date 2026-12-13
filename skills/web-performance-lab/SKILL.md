@@ -10,6 +10,8 @@ description: Use when repeatable Lighthouse measurements are needed for a public
 首次安装可从项目根目录运行 `.agents/skills/web-performance-lab/scripts/webperf --json profiles list`。
 其它安装位置按实际路径调整。需要 POSIX shell、Node.js 22.19+ 和 Go 1.25.1+。
 预期列出三个 profile，无需 Chrome、安装引擎或访问目标页面。
+用 `scripts/webperf collect --help` 查看参数。需要机器输出时用 `scripts/webperf --json collect -h`，
+在 `data.usage` 中读取用法。`command=help` 只表示展示帮助，未执行测量或生成报告。
 
 ## 测量纪律
 

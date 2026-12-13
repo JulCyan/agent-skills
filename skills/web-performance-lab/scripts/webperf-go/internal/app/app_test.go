@@ -53,6 +53,37 @@ func TestRootHelpListsAvailableProfiles(t *testing.T) {
 	}
 }
 
+func TestManagedCommandHelp(t *testing.T) {
+	for _, name := range []string{"doctor", "profiles", "profiles list", "engine", "engine setup", "engine status",
+		"collect", "inspect", "compare", "report", "report compare"} {
+		t.Run(name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			deps := Dependencies{Stdout: &out, Stderr: &errOut, Engine: noEngine{}}
+			args := strings.Fields(name)
+			code := Run(t.Context(), append(args, "--help"), deps)
+			if code != contract.ExitOK || !strings.Contains(out.String()+errOut.String(), name) {
+				t.Fatalf("exit=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
+			}
+			out.Reset()
+			errOut.Reset()
+			code = Run(t.Context(), append([]string{"--json"}, append(args, "-h")...), deps)
+			var result contract.Envelope
+			if err := json.Unmarshal(out.Bytes(), &result); err != nil || code != contract.ExitOK ||
+				result.Command != "help" || result.Status != contract.OK || result.Data == nil {
+				t.Fatalf("unexpected JSON help: %q", out.String())
+			}
+		})
+	}
+	for _, args := range [][]string{{"engine", "unknown", "--help"}, {"collect", "--unknown", "-h"}, {"inspect", "--run", "--help"}} {
+		if code := Run(t.Context(), args, Dependencies{Stdout: io.Discard, Stderr: io.Discard, Engine: noEngine{}}); code == contract.ExitOK {
+			t.Fatalf("misclassified %q as help", args)
+		}
+	}
+}
+
+// Any call on the embedded nil interface would fail the test.
+type noEngine struct{ engineManager }
+
 func TestReportSubcommandHelpExitsSuccessfully(t *testing.T) {
 	for _, args := range [][]string{{"report", "--help"}, {"report", "compare", "--help"}} {
 		var stdout bytes.Buffer
