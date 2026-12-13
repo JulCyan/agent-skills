@@ -63,16 +63,49 @@ func Run(ctx context.Context, args []string, deps Dependencies) int {
 	report, showHelp := dispatch(ctx, args, stderr, deps)
 	if showHelp {
 		if jsonOutput {
-			return render(stdout, stderr, true, success("help", helpData{Commands: commands(), AvailableProfiles: profile.List()}))
+			return render(stdout, stderr, true, success("help", helpData{
+				Commands: commands(), AvailableProfiles: profile.List(), Usage: helpText(),
+			}))
 		}
 		_, _ = fmt.Fprint(stdout, helpText())
+		return contract.ExitOK
+	}
+	if report.Command == "help" && !jsonOutput {
+		// The flag set already printed its command-specific usage to stderr.
 		return contract.ExitOK
 	}
 	return render(stdout, stderr, jsonOutput, report)
 }
 
+func simpleCommandHelp(args []string) bool {
+	if len(args) < 2 || len(args) > 3 {
+		return false
+	}
+	if last := args[len(args)-1]; last != "--help" && last != "-h" {
+		return false
+	}
+	switch args[0] {
+	case "doctor":
+		return len(args) == 2
+	case "profiles":
+		return len(args) == 2 || args[1] == "list"
+	case "engine":
+		return len(args) == 2 || args[1] == "setup" || args[1] == "status"
+	}
+	return false
+}
+
+func flagHelp(flags *flag.FlagSet) contract.Envelope {
+	var usage strings.Builder
+	flags.SetOutput(&usage)
+	flags.PrintDefaults()
+	return success("help", helpData{
+		Commands: []string{flags.Name()}, AvailableProfiles: profile.List(), Usage: usage.String(),
+	})
+}
+
 func dispatch(ctx context.Context, args []string, stderr io.Writer, deps Dependencies) (contract.Envelope, bool) {
-	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" || simpleCommandHelp(args) {
 		return contract.Envelope{}, true
 	}
 
@@ -174,6 +207,9 @@ func collectCommand(ctx context.Context, args []string, stderr io.Writer, manage
 	runs := flags.Int("runs", 5, "sequential samples")
 	out := flags.String("out", "", "new evidence directory")
 	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return flagHelp(flags)
+		}
 		return invalid("collect", "invalid_flags", "collect flags are invalid")
 	}
 	if flags.NArg() != 0 {
@@ -275,6 +311,9 @@ func inspect(args []string, stderr io.Writer) contract.Envelope {
 	flags.SetOutput(stderr)
 	run := flags.String("run", "", "evidence directory")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
+		if errors.Is(err, flag.ErrHelp) {
+			return flagHelp(flags)
+		}
 		return invalid("inspect", "invalid_flags", "inspect requires only the --run flag")
 	}
 	if *run == "" {
@@ -312,6 +351,9 @@ func compare(args []string, stderr io.Writer) contract.Envelope {
 	baseline := flags.String("baseline", "", "baseline evidence directory")
 	candidate := flags.String("candidate", "", "candidate evidence directory")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
+		if errors.Is(err, flag.ErrHelp) {
+			return flagHelp(flags)
+		}
 		return invalid("compare", "invalid_flags", "compare requires only baseline and candidate flags")
 	}
 	if *baseline == "" || *candidate == "" {
@@ -369,7 +411,7 @@ func reportCommand(args []string, stderr io.Writer) contract.Envelope {
 	localeName := flags.String("locale", string(webreport.LocaleEnglish), "report language: en or zh-CN")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return contract.Envelope{SchemaVersion: contract.SchemaVersion, Command: "report", Status: contract.OK}
+			return flagHelp(flags)
 		}
 		return invalid("report", "invalid_flags", "report accepts only repeatable --run, --out, and --locale flags")
 	}
@@ -403,7 +445,7 @@ func comparisonReport(args []string, stderr io.Writer) contract.Envelope {
 	localeName := flags.String("locale", string(webreport.LocaleEnglish), "report language: en or zh-CN")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return contract.Envelope{SchemaVersion: contract.SchemaVersion, Command: "report compare", Status: contract.OK}
+			return flagHelp(flags)
 		}
 		return invalid(
 			"report compare",
@@ -809,6 +851,7 @@ func commands() []string {
 type helpData struct {
 	Commands          []string          `json:"commands"`
 	AvailableProfiles []profile.Profile `json:"availableProfiles"`
+	Usage             string            `json:"usage"`
 }
 
 type availableProfilesData struct {

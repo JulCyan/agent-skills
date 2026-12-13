@@ -8,6 +8,8 @@ description: Use when an agent must plan, preview, execute, supervise, inspect, 
 使用 Skill 目录内的 `scripts/shopify-media-sync.sh` 运行命令。首次运行或出现 `NEEDS_SETUP` 时读取 [dependency-contract.md](references/dependency-contract.md)；设置 store、API 版本或鉴权时读取 [config-contract.md](references/config-contract.md)；判断终态或恢复动作时读取 [result-contract.md](references/result-contract.md)。
 
 首次安装可从项目根目录运行 `.agents/skills/shopify-media-sync/scripts/shopify-media-sync.sh --help`。
+用同一脚本的 `plan --help` 或 `apply -h` 查看具体用法。机器调用可用 `--json apply --help`，
+返回 `command=help` 和 `usage`，不会读取计划或执行同步。
 需要 POSIX shell、Node.js 20.19+ 和 Go 1.25.1+ 或可信执行器。
 按[本地练习](references/input-guide.md#本地练习与正式交付)用两张示例图预览，不需要店铺登录。
 

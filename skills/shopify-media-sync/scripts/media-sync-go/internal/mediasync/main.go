@@ -18,6 +18,7 @@ import (
 const usageText = `shopify-media-sync plans Shopify Files image upload/replacement and MEDIA_IMAGE alt updates.
 
 Usage:
+  shopify-media-sync <command> --help
   shopify-media-sync --json doctor
   shopify-media-sync plan --input media.csv --source-root ./images --stores all
   shopify-media-sync plan --input media.xlsx --zip media.zip --stores store-us --template product.example
@@ -38,6 +39,31 @@ Commands:
   verify        Read back Shopify Files / translations and update local evidence.
   sync-status   Write a local status report from plan/evidence. Feishu writeback is still reserved.
 `
+
+var commandUsage = map[string]string{
+	"doctor":       "[--stores-config FILE] [--env-file FILE]",
+	"env-init":     "[--root DIR] [--source FILE] [--dry-run]",
+	"env-check":    "[--root DIR]",
+	"plan":         "--input FILE [--source-root DIR | --zip FILE] [--stores IDS] [--out-dir DIR]\n  For a sheet, replace --input with --sheet-url URL and --sheet-name NAME.",
+	"inspect":      "--plan FILE [--evidence FILE] [--summary FILE]",
+	"apply":        "--plan FILE [--stores IDS] [--stores-config FILE] [--execute]\n  Preview by default. Only use --execute after reviewing the matching preview and authorizing writes.",
+	"upload":       "--plan FILE (preview only)",
+	"alt":          "--plan FILE (preview only)",
+	"video-copy":   "--from-store ID --video-manifest FILE --stores IDS (preview only)",
+	"json-replace": "(reserved)",
+	"verify":       "--plan FILE [--stores IDS]",
+	"sync-status":  "--plan FILE [--evidence FILE]",
+}
+
+func printHelp(out io.Writer, usage string, asJSON bool) error {
+	if asJSON {
+		return json.NewEncoder(out).Encode(map[string]any{
+			"schema_version": 1, "command": "help", "usage": usage,
+		})
+	}
+	_, err := fmt.Fprint(out, usage)
+	return err
+}
 
 type commandOptions struct {
 	command  string
@@ -95,13 +121,20 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]
 	}
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprint(stdout, usageText)
-		return nil
-	}
+	jsonOutput := len(args) > 0 && args[0] == "--json"
 	args = normalizeCommandArgs(args)
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
+		return printHelp(stdout, usageText, jsonOutput)
+	}
 
 	opts, err := parseCommand(args)
+	if errors.Is(err, flag.ErrHelp) {
+		usage, ok := commandUsage[opts.command]
+		if !ok {
+			return errors.New("未知命令，请运行 --help")
+		}
+		return printHelp(stdout, "Usage: shopify-media-sync "+opts.command+" "+usage+"\n", jsonOutput || opts.format == "json")
+	}
 	if err != nil {
 		return err
 	}
@@ -259,9 +292,7 @@ func defaultRunsRoot(opts commandOptions) string {
 }
 
 func validateCommandOptions(opts commandOptions) error {
-	switch opts.command {
-	case "doctor", "env-init", "env-check", "plan", "inspect", "apply", "upload", "alt", "json-replace", "verify", "sync-status", "video-copy":
-	default:
+	if _, ok := commandUsage[opts.command]; !ok {
 		return fmt.Errorf("未知命令: %s\n%s", opts.command, usageText)
 	}
 	if opts.format != "text" && opts.format != "json" {

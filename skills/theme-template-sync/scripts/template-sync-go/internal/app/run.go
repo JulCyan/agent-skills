@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 
@@ -18,15 +19,15 @@ func Run(
 	deps Dependencies,
 ) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		if _, err := fmt.Fprint(stdout, helpText); err != nil {
-			_, _ = fmt.Fprintf(stderr, "writing help: %v\n", err)
-			return 1
-		}
-		return 0
+		return printHelp(stdout, stderr, helpText)
 	}
 
 	switch args[0] {
 	case "plan":
+		options, err := parsePlanOptions(args[1:], deps.CallerCWD)
+		if errors.Is(err, flag.ErrHelp) {
+			return printHelp(stdout, stderr, planHelp)
+		}
 		if deps.Adapter == nil {
 			return renderFailure(
 				stdout,
@@ -36,13 +37,16 @@ func Run(
 				"adapter is not configured",
 			)
 		}
-		options, err := parsePlanOptions(args[1:], deps.CallerCWD)
 		if err != nil {
 			return renderFailure(stdout, stderr, 2, FailureUsage, err.Error())
 		}
 		result, err := CreatePlan(ctx, options, deps)
 		return renderResult(stdout, stderr, result, err)
 	case "apply":
+		options, err := parseApplyOptions(args[1:], deps.CallerCWD)
+		if errors.Is(err, flag.ErrHelp) {
+			return printHelp(stdout, stderr, applyHelp)
+		}
 		if deps.Adapter == nil {
 			return renderFailure(
 				stdout,
@@ -52,7 +56,6 @@ func Run(
 				"adapter is not configured",
 			)
 		}
-		options, err := parseApplyOptions(args[1:], deps.CallerCWD)
 		if err != nil {
 			return renderFailure(stdout, stderr, 2, FailureUsage, err.Error())
 		}
@@ -140,9 +143,36 @@ func exitCodeForResult(result Result) int {
 	}
 }
 
+func printHelp(stdout, stderr io.Writer, text string) int {
+	if _, err := fmt.Fprint(stdout, text); err != nil {
+		_, _ = fmt.Fprintf(stderr, "writing help: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
 const helpText = `theme-template-sync safely synchronizes Shopify JSON templates.
 
 Usage:
   theme-template-sync plan [flags]
   theme-template-sync apply --plan <path> [--execute]
+  theme-template-sync <command> --help
+`
+
+const planHelp = `Usage: theme-template-sync plan --template KEY --source-store STORE --source-theme THEME
+  --target-store STORE --target-theme THEME [--mode template|section|field]
+  [--section KEY] [--field custom_css] [--runtime-root DIR] [--allow-remove]
+
+Reads Shopify and creates a local plan. Use a key such as page.example.
+Repeat target store/theme pairs for additional targets. Use an ID or exact theme name.
+The default mode is template. Both section and field require --section.
+Field mode also requires --field custom_css. Live targets are blocked.
+The deprecated --page NAME replaces --template page.NAME.
+`
+
+const applyHelp = `Usage: theme-template-sync apply --plan FILE [--allow-remove] [--execute]
+
+The default preview rechecks all themes and records a local binding.
+Use --execute only after reviewing that preview and authorizing the same plan.
+Match the plan's --allow-remove choice at preview and execution. Live targets are blocked.
 `

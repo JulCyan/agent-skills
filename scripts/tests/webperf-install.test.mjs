@@ -205,6 +205,12 @@ test(
       maxBuffer: 1024 * 1024,
     });
     assert.match(helpOutput, /webperf measures public web performance/);
+    const { stdout: collectHelp } = await execFileAsync(wrapper, ['--json', 'collect', '--help'], {
+      cwd: caller, env: runtimeEnvironment,
+    });
+    const help = JSON.parse(collectHelp);
+    assert.equal(help.command, 'help');
+    assert.match(help.data.usage, /-profile/);
 
     const doctorResult = await runDoctor(wrapper, caller, runtimeEnvironment);
     assert.equal(doctorResult.code, 3);

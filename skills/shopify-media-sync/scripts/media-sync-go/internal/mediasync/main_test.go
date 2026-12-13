@@ -48,6 +48,42 @@ func runDirectStageForTest(ctx context.Context, args []string, stdout io.Writer)
 	}
 }
 
+func TestRunCommandHelp(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		command string
+		want    string
+	}{
+		{"plan", "--input"}, {"apply", "--plan"}, {"inspect", "--plan"},
+		{"doctor", "--env-file"}, {"env-init", "--dry-run"}, {"env-check", "--root"},
+		{"upload", "--plan"}, {"alt", "--plan"}, {"verify", "--plan"},
+		{"video-copy", "--video-manifest"}, {"sync-status", "--plan"}, {"json-replace", "reserved"},
+	} {
+		t.Run(tt.command, func(t *testing.T) {
+			var out bytes.Buffer
+			if err := Run(t.Context(), []string{tt.command, "--help"}, &out); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), tt.command) || !strings.Contains(out.String(), tt.want) {
+				t.Fatalf("missing command usage: %q", out.String())
+			}
+		})
+	}
+	var out bytes.Buffer
+	if err := Run(t.Context(), []string{"--json", "apply", "--execute", "-h"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	var help struct{ Command, Usage string }
+	if err := json.Unmarshal(out.Bytes(), &help); err != nil || help.Command != "help" || !strings.Contains(help.Usage, "--plan") {
+		t.Fatalf("unexpected JSON help: %q", out.String())
+	}
+	for _, args := range [][]string{{"unknown", "-h"}, {"apply", "--unknown", "--help"}} {
+		if err := Run(t.Context(), args, io.Discard); err == nil {
+			t.Fatalf("accepted invalid command %v", args)
+		}
+	}
+}
+
 func TestDesiredFromCSVNormalizesMinimalOpsSheet(t *testing.T) {
 	raw := []byte("序号,source图片名,target图片文件名,en,de,jp,fr\n1,old.png,new.png,English alt,Deutsch alt,日本語 alt,French alt\n2,same.png,,Same English alt,,,\n")
 	rows, err := parseCSVRows(raw)

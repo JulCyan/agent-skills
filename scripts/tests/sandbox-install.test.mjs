@@ -171,6 +171,12 @@ test(
       maxBuffer: 1024 * 1024,
     });
     assert.match(helpOutput, /shopify-media-sync plans Shopify Files/);
+    const { stdout: mediaHelp } = await execFileAsync(wrapper, ['--json', 'apply', '--help'], {
+      cwd: caller, env: runtimeEnvironment,
+    });
+    const help = JSON.parse(mediaHelp);
+    assert.equal(help.command, 'help');
+    assert.match(help.usage, /apply --plan/);
 
     const { stdout: doctorOutput } = await execFileAsync(wrapper, ['--json', 'doctor'], {
       cwd: caller,
@@ -257,6 +263,11 @@ test(
       maxBuffer: 1024 * 1024,
     });
     assert.match(templateHelp, /theme-template-sync safely synchronizes Shopify JSON templates/);
+    const { stdout: planHelp } = await execFileAsync(templateWrapper, ['plan', '-h'], {
+      cwd: caller, env: runtimeEnvironment,
+    });
+    assert.match(planHelp, /--field custom_css/);
+    assert.equal(await doesNotExist(path.join(caller, '.runtime', 'theme-template-sync')), true);
     assert.equal(
       await doesNotExist(
         path.join(consumer, '.agents', 'skills', 'theme-template-sync', '.runtime'),

@@ -18,6 +18,8 @@ description: Use when an agent must plan, preview, execute, or explain scoped sy
 在项目根目录运行 `.agents/skills/theme-template-sync/scripts/theme-template-sync.sh --help`。
 其它安装位置按实际路径调整。需要 POSIX shell 和 Go 1.25.1+ 或可信的
 `THEME_TEMPLATE_SYNC_BINARY`。此命令只展示用法，不需要登录。
+同一脚本的 `plan --help` 说明来源、目标和三种同步范围，`apply -h` 说明预览和执行条件。
+两者均可离线查看，不会访问主题或创建运行目录。
 
 准备计划时，先给出模板键、范围、来源店铺与主题、每个目标店铺与主题。比如“只比较
 `page.example` 中 `banner` Section 的 `custom_css`”还缺两端身份。
