@@ -228,6 +228,14 @@ test(
     assert.equal(mediaPlan.changes[1].resource.filename, 'circle.svg');
     assert.ok(mediaPlan.changes[1].actions.includes('file_upload_new_filename'));
     assert.equal(mediaPlan.changes[1].translations, undefined);
+    await assert.rejects(
+      execFileAsync(wrapper, [
+        'apply', '--plan', 'run/plan.json', '--no-env-file', '--execute', 'false', '--stores', 'store-demo',
+      ], { cwd: caller, env: runtimeEnvironment }),
+      (error) => error.code === 1 && error.stdout === '' && error.stderr.includes('不接受位置参数'),
+    );
+    assert.equal(await doesNotExist(path.join(caller, 'run', 'apply-attempts.jsonl')), true);
+    assert.equal(await doesNotExist(path.join(caller, 'run', 'apply-summary.json')), true);
     await execFileAsync(wrapper, ['apply', '--plan', 'run/plan.json', '--format', 'json'], {
       cwd: caller,
       env: runtimeEnvironment,

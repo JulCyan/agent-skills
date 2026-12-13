@@ -208,6 +208,10 @@ func parseCommand(args []string) (commandOptions, error) {
 	if err := fs.Parse(args[1:]); err != nil {
 		return opts, err
 	}
+	// A positional argument stops flag parsing, including any later scope flags.
+	if fs.NArg() != 0 {
+		return commandOptions{}, errors.New("不接受位置参数。布尔值请用等号连接，apply 预览请省略 --execute")
+	}
 	fs.Visit(func(flag *flag.Flag) {
 		if flag.Name == "stores" {
 			opts.storesExplicit = true
