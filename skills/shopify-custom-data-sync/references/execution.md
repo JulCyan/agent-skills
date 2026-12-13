@@ -2,6 +2,11 @@
 
 ## 计划与执行
 
+`--snapshot`、`--reconcile` 和 `--restore-from` 三者最多指定一项，且只能传一次。
+显式传入空字符串、纯空白或重复路径会返回 `USAGE_ERROR`（退出码 2）。
+恢复计划只接受一个恢复来源、`--out` 和可选的 `--format`。
+这些参数错误会在读取输入前停止，不生成运行目录。请检查路径变量后按原模式重试。
+
 `plan` 保存新的 `plan.json`、`receipt.json` 与 append-only `attempts.jsonl`。
 运行目录 0700、文件 0600；拒绝符号链接和非普通 artifact；不能覆盖已有运行目录。
 路径按调用者 cwd 解析，macOS 等系统的临时目录请使用物理路径，不能经 symlink 别名。

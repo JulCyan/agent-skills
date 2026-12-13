@@ -18,6 +18,8 @@ test('custom data copied Skill plans mixed resources outside provider and cannot
   const examples = path.join(skill, 'assets/examples');
   const env = { ...process.env, CUSTOM_DATA_SYNC_BINARY: '', GOFLAGS: '-invalid-inherited', GOWORK: '/invalid/workspace', GOOS: 'invalid-target' };
   const options = { cwd: tmp, env };
+  await assert.rejects(exec(wrapper, ['plan', '--snapshot', '', '--out', 'invalid', '--format', 'text'], options),
+    (e) => e.code === 2 && e.stdout.includes('USAGE_ERROR') && e.stdout.includes('--snapshot'));
   const { stdout } = await exec(wrapper, ['plan', '--input', path.join(examples, 'desired.json'),
     '--snapshot', path.join(examples, 'snapshot.json'), '--stores-config', path.join(examples, 'stores.json'),
     '--stores', 'store-a', '--out', 'run', '--format', 'json'], options);
@@ -34,6 +36,11 @@ test('custom data copied Skill plans mixed resources outside provider and cannot
   assert.deepEqual(new Set(saved.operations.map((x) => x.resource.kind)), new Set(['metafield', 'metaobject']));
   const inspection = await exec(wrapper, ['inspect', '--plan', 'run/plan.json', '--format', 'json'], options);
   assert.equal(JSON.parse(inspection.stdout).planSHA, plan.planSHA);
+  await assert.rejects(exec(wrapper, ['readback', '--plan', 'run/plan.json', '--snapshot='], options),
+    (e) => e.code === 2 && JSON.parse(e.stdout).status === 'USAGE_ERROR');
+  await assert.rejects(exec(wrapper, ['readback', '--plan', 'run/plan.json',
+    '--snapshot', path.join(examples, 'snapshot.json')], options),
+    (e) => e.code === 1 && JSON.parse(e.stdout).status === 'MISMATCH');
   await assert.rejects(exec(wrapper, ['apply', '--plan', 'run/plan.json', '--execute', '--expect-plan', plan.planSHA, '--format', 'json'], options),
     (e) => e.code === 3 && JSON.parse(e.stdout).status === 'BLOCKED' && !JSON.parse(e.stdout).nextAction.includes('apply preview'));
   await assert.rejects(exec(wrapper, ['plan', '--input', path.join(examples, 'desired.json'),

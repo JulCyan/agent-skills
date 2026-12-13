@@ -29,6 +29,7 @@ inspect --plan RUN/plan.json                     (offline)
 doctor --stores-config FILE --stores ID[,ID]|all  (environment presence only)
 
 All commands support --format json|text (default json).
+Use --snapshot, --reconcile or --restore-from at most once, with a non-blank path.
 Exit: 0 success, 1 failed/mismatch, 2 usage/setup, 3 blocked/conflict,
       4 partial/unknown, 130 cancelled. No implicit remote mutation.
 Tokens are read only from the configured process environment variable.
@@ -48,13 +49,25 @@ func RunCLI(ctx context.Context, args []string, out, diagnostics io.Writer, adap
 	var configPath, inputPath, stores, output, snapshotPath, planPath, reconcile, restore, expected, recipe, channel, platform, version, onMissing string
 	var parallel int
 	var requireCAS, execute bool
+	// Preserve explicit empty values as errors, even if a later flag replaces them.
+	// Report them after parsing so --format still applies.
+	var modeErr error
+	modePath := func(name string, dst *string) {
+		f.Func(name, "", func(value string) error {
+			if *dst != "" || strings.TrimSpace(value) == "" {
+				modeErr = fmt.Errorf("--%s requires a single non-blank path", name)
+			}
+			*dst = value
+			return nil
+		})
+	}
 	switch command {
 	case "plan":
 		f.StringVar(&configPath, "stores-config", "", "")
 		f.StringVar(&inputPath, "input", "", "")
 		f.StringVar(&stores, "stores", "", "")
 		f.StringVar(&output, "out", "", "")
-		f.StringVar(&snapshotPath, "snapshot", "", "")
+		modePath("snapshot", &snapshotPath)
 		f.StringVar(&onMissing, "on-missing", "error", "")
 		f.IntVar(&parallel, "parallel", 1, "")
 		f.BoolVar(&requireCAS, "require-cas", false, "")
@@ -62,15 +75,15 @@ func RunCLI(ctx context.Context, args []string, out, diagnostics io.Writer, adap
 		f.StringVar(&channel, "channel", "", "")
 		f.StringVar(&platform, "platform", "", "")
 		f.StringVar(&version, "version", "", "")
-		f.StringVar(&reconcile, "reconcile", "", "")
-		f.StringVar(&restore, "restore-from", "", "")
+		modePath("reconcile", &reconcile)
+		modePath("restore-from", &restore)
 	case "apply":
 		f.StringVar(&planPath, "plan", "", "")
 		f.BoolVar(&execute, "execute", false, "")
 		f.StringVar(&expected, "expect-plan", "", "")
 	case "readback":
 		f.StringVar(&planPath, "plan", "", "")
-		f.StringVar(&snapshotPath, "snapshot", "", "")
+		modePath("snapshot", &snapshotPath)
 	case "inspect":
 		f.StringVar(&planPath, "plan", "", "")
 	case "doctor":
@@ -107,6 +120,27 @@ func RunCLI(ctx context.Context, args []string, out, diagnostics io.Writer, adap
 	if f.NArg() != 0 || (*format != "json" && *format != "text") {
 		result.Status = "USAGE_ERROR"
 		return finish(fmt.Errorf("unexpected positional argument or format"), 2)
+	}
+	if modeErr != nil {
+		result.Status = "USAGE_ERROR"
+		return finish(modeErr, 2)
+	}
+	recovery := reconcile != "" || restore != ""
+	if recovery {
+		invalid := reconcile != "" && restore != ""
+		f.Visit(func(v *flag.Flag) {
+			if v.Name != "out" && v.Name != "format" && v.Name != "reconcile" && v.Name != "restore-from" {
+				invalid = true
+			}
+		})
+		if invalid {
+			result.Status = "USAGE_ERROR"
+			return finish(fmt.Errorf("recovery accepts only --out, --format and one of --reconcile or --restore-from"), 2)
+		}
+	}
+	if command == "plan" && output == "" {
+		result.Status = "USAGE_ERROR"
+		return finish(fmt.Errorf("out must name a new run directory"), 2)
 	}
 	if adapter == nil {
 		adapter = NewShopify()
@@ -145,22 +179,9 @@ func RunCLI(ctx context.Context, args []string, out, diagnostics io.Writer, adap
 		return finish(nil, 0)
 	}
 	if command == "plan" {
-		if output == "" {
-			result.Status = "USAGE_ERROR"
-			return finish(fmt.Errorf("out must name a new run directory"), 2)
-		}
 		var p Plan
 		var err error
-		if reconcile != "" || restore != "" {
-			invalid := false
-			f.Visit(func(v *flag.Flag) {
-				if v.Name != "out" && v.Name != "format" && v.Name != "reconcile" && v.Name != "restore-from" {
-					invalid = true
-				}
-			})
-			if invalid || (reconcile != "" && restore != "") {
-				return finish(fmt.Errorf("recovery freezes original scope; only one recovery source, out and format are allowed"), 2)
-			}
+		if recovery {
 			parent := reconcile
 			if restore != "" {
 				parent = restore

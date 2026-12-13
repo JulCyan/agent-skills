@@ -25,6 +25,8 @@ EXAMPLES="$SKILL_DIR/assets/examples"
 应看到两项更新，商品的 `custom.care` 和 FAQ 的 `answer`。需要复看时运行
 `"$SYNC" inspect --plan ./custom-data-demo/plan.json --format text`。
 快照计划不能执行。每次 `plan` 使用新目录。
+离线 `plan` 和 `readback` 都要传 `--snapshot FILE`。路径变量为空时先修正变量，
+不要为绕过参数错误而删掉这个选项。省略快照的普通计划会尝试连接店铺。
 
 ## 实际同步
 
