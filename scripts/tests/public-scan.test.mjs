@@ -105,7 +105,8 @@ test('external PR metadata is scanned without treating SSH remotes as email', as
 
 test('credential-shaped values are rejected without echoing the value', async () => {
   const shaped = ['sh', 'pat', '_do-not-store-provider-shaped-fixture'].join('');
-  const root = await fixture({ 'testdata/token.txt': `${shaped}\n` });
+  // Use an ordinary name so the scanner exercises the content rule.
+  const root = await fixture({ 'testdata/sample.txt': `${shaped}\n` });
 
   const findings = await scanPaths(root, await loadPolicy(policyPath));
   assert.equal(findings[0].rule, 'credential-pattern');
@@ -194,11 +195,22 @@ test('path checks cover binary files and avoid exposing identifiers in any findi
   }
 });
 
+test('sensitive parent names block worktree reads and hide the path', async () => {
+  const root = await fixture({ 'samples/ＳＥＣＲＥＴＳ/guide.md': 'synthetic-marker' });
+  const findings = await scanPaths(root, await loadPolicy(policyPath), {
+    forbiddenTokens: ['synthetic-marker'],
+  });
+  assert.deepEqual(findings, [{ path: '<redacted>', rule: 'forbidden-sensitive-file' }]);
+});
+
 test('sensitive names and tracked run artifacts are blocked before requesting their blobs', async () => {
   const root = await fixture({});
   await execFileAsync('git', ['init', '--quiet'], { cwd: root });
   // Register unavailable objects. Reading any of them would fail the test.
-  for (const file of ['.runtime/run/result.json', '.codex/sessions/example.jsonl', 'example/credentials.json']) {
+  for (const file of [
+    '.runtime/run/result.json', '.codex/sessions/example.jsonl', 'example/credentials.json',
+    'example/secrets/data.json', 'nested/.env.local/readme', 'cookies.txt', 'testdata/token.txt',
+  ]) {
     await execFileAsync('git', ['update-index', '--add', '--info-only', '--cacheinfo',
       '100644', 'd'.repeat(40), file], { cwd: root });
   }

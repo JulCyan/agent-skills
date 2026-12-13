@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import fs, { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -106,6 +107,56 @@ test('installed copy reports MATCH when its hash equals the lock', async (t) => 
     skillName: 'example',
     expectedHash: hash,
     actualHash: hash,
+  });
+});
+
+test('both lock versions reject restricted entries before reading the copy', async (t) => {
+  const projectRoot = await temporaryDirectory(t);
+  const copy = path.join(projectRoot, '.agents/skills/example');
+  const lock = path.join(projectRoot, 'skills-lock.json');
+  const original = fs.readFile;
+  let attempts = 0;
+  const spy = t.mock.method(fs, 'readFile', async (file, ...args) => {
+    if (String(file).startsWith(copy + path.sep)) {
+      attempts += 1;
+      throw new Error('unexpected copy read');
+    }
+    return original(file, ...args);
+  });
+  syncBuiltinESMExports();
+  t.after(() => {
+    spy.mock.restore();
+    syncBuiltinESMExports();
+  });
+
+  for (const version of [1, 2]) {
+    const body = JSON.stringify({ version, skills: { example: { computedHash: 'a'.repeat(64) } } });
+    await writeFile(lock, body);
+    for (const name of ['.env.local', 'data/example.pem', 'ＣＲＥＤＥＮＴＩＡＬＳ/file', '.runtime/run.json', 'cookies.txt']) {
+      await writeTree(copy, { 'SKILL.md': 'sample', [name]: '' });
+      const result = await verifyInstalledSkill({ projectRoot, skillName: 'example' });
+      assert.equal(attempts, 0);
+      assert.deepEqual(result, {
+        status: 'NEEDS_SETUP', skillName: 'example', reason: 'installed-copy-restricted',
+      });
+      await rm(copy, { recursive: true });
+    }
+    assert.equal(await readFile(lock, 'utf8'), body);
+  }
+});
+
+test('the CLI distinguishes restricted copies from ordinary changes without printing paths', async (t) => {
+  const project = await temporaryDirectory(t);
+  const copy = path.join(project, '.agents/skills/example');
+  await writeTree(copy, { 'SKILL.md': 'sample', '.env.example': 'sample', 'assets/design-tokens.json': '{}' });
+  await writeLock(project, 'example', await computeSkillFolderHash(copy));
+  assert.equal((await runCLI(project, 'example')).code, 0);
+  await writeTree(copy, { 'secrets/extra.md': 'example' });
+  const result = await runCLI(project, 'example');
+  assert.equal(result.code, 2);
+  assert.equal(result.stderr, '');
+  assert.deepEqual(JSON.parse(result.stdout), {
+    status: 'NEEDS_SETUP', skillName: 'example', reason: 'installed-copy-restricted',
   });
 });
 
