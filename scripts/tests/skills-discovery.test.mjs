@@ -5,12 +5,14 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { assertProductSkills } from './product-skills.mjs';
+
 const execFileAsync = promisify(execFile);
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(testDir, '..', '..');
 
 test(
-  'npx skills discovery exposes all four product Skills',
+  'npx skills discovery exposes all product Skills',
   { timeout: 60_000 },
   async () => {
     const { stdout, stderr } = await execFileAsync(
@@ -23,11 +25,6 @@ test(
       },
     );
     const output = `${stdout}\n${stderr}`;
-    assert.match(output, /Found 4 skills\b/);
-    assert.match(output, /\bshopify-custom-data-sync\b/);
-    assert.match(output, /\bshopify-media-sync\b/);
-    assert.match(output, /\btheme-template-sync\b/);
-    assert.match(output, /\bweb-performance-lab\b/);
-    assert.doesNotMatch(output, /\bopenspec-/);
+    assertProductSkills(output);
   },
 );

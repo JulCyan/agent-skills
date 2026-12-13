@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { verifyInstalledSkill } from '../verify-installed-skill.mjs';
+import { assertProductSkills } from './product-skills.mjs';
 
 const execFileAsync = promisify(execFile);
 const testDir = path.dirname(fileURLToPath(import.meta.url));
@@ -170,11 +171,8 @@ test(
       },
     );
     const installOutput = `${installStdout}\n${installStderr}`;
-    assert.match(installOutput, /Found 4 skills\b/);
-    assert.match(installOutput, /Installed 4 skills\b/);
-    assert.match(installOutput, /\bshopify-media-sync\b/);
-    assert.match(installOutput, /\btheme-template-sync\b/);
-    assert.match(installOutput, /\bweb-performance-lab\b/);
+    assertProductSkills(installOutput, { installed: true });
+
     assert.equal(
       (await verifyInstalledSkill({
         projectRoot: consumer,

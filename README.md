@@ -8,6 +8,8 @@ Status: **Public preview**
 
 ## Available Skills
 
+- `locale-parity` — checks local translation JSON files for missing keys,
+  blank text, and changes in named placeholder counts.
 - `shopify-custom-data-sync` — plans, previews, executes and verifies scoped
   metafields and metaobjects, with reference dependencies, recipes and recovery.
 - `shopify-media-sync` — plans, previews, executes, inspects, and safely
@@ -23,6 +25,7 @@ Status: **Public preview**
 Install a Skill from the default branch once it appears in `npx skills add JulCyan/agent-skills --list`.
 
 ```bash
+npx skills add JulCyan/agent-skills --skill locale-parity --copy
 npx skills add JulCyan/agent-skills --skill shopify-custom-data-sync --copy
 npx skills add JulCyan/agent-skills --skill shopify-media-sync --copy
 npx skills add JulCyan/agent-skills --skill theme-template-sync --copy
@@ -42,11 +45,13 @@ Skills rather than consuming them.
 
 After a project copy install, try the command for your Skill from the project
 root. If your agent uses a different installation directory, adjust the path.
-All four checks use a POSIX shell and the bundled source requires Go 1.25.1+.
+Locale parity needs only Node.js 22.20+. The other four checks use a POSIX
+shell and their bundled source requires Go 1.25.1+.
 The media launcher also needs Node.js 20.19+ and webperf needs Node.js 22.19+.
 
 | What you want to check | Local command | Next step |
 | --- | --- | --- |
+| Translation keys and named variables | `node .agents/skills/locale-parity/scripts/check.mjs --help` | [Check two sample locales offline](skills/locale-parity/SKILL.md) |
 | Product fields and reusable content | `.agents/skills/shopify-custom-data-sync/scripts/custom-data-sync.sh --help` | [Plan two sample changes offline](skills/shopify-custom-data-sync/SKILL.md) |
 | Files and translated image text | `.agents/skills/shopify-media-sync/scripts/shopify-media-sync.sh --help` | [Preview the first two sample rows](skills/shopify-media-sync/references/input-guide.md#本地练习与正式交付) |
 | A theme template, section or CSS field | `.agents/skills/theme-template-sync/scripts/theme-template-sync.sh --help` | [Identify the source and targets](skills/theme-template-sync/SKILL.md) before any remote reads |
@@ -57,6 +62,19 @@ If a launcher reports `NEEDS_SETUP`, check its reason and the
 remote credentials, engine installation and publication unverified.
 
 ## Runtime
+
+### `locale-parity`
+
+Run the checker against one source and one or more local translations.
+It uses built-in Node.js modules and leaves files untouched.
+
+```sh
+node .agents/skills/locale-parity/scripts/check.mjs --source locales/en.json --target locales/es.json --json
+```
+
+Use `--scope /library` to check one group. Exit codes distinguish a match
+(0), differences (1), and an incomplete check (2). A match covers structure
+and `{{name}}` counts. Review translation quality separately.
 
 ### `shopify-media-sync`
 

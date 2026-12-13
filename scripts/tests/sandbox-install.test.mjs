@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { verifyInstalledSkill } from '../verify-installed-skill.mjs';
+import { assertProductSkills, productSkills } from './product-skills.mjs';
 
 const execFileAsync = promisify(execFile);
 const testDir = path.dirname(fileURLToPath(import.meta.url));
@@ -54,7 +55,7 @@ function scrubShopifyCredentials(environment) {
 }
 
 test(
-  'tracked snapshot installs four self-contained Skills into a disposable sandbox',
+  'tracked snapshot installs all self-contained Skills into a disposable sandbox',
   { timeout: 120_000 },
   async (t) => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'agent-skills-sandbox-install-'));
@@ -104,15 +105,23 @@ test(
       },
     );
     const installOutput = `${installStdout}\n${installStderr}`;
-    assert.match(installOutput, /Found 4 skills\b/);
-    assert.match(installOutput, /Installed 4 skills\b/);
-    assert.match(installOutput, /\bshopify-media-sync\b/);
-    assert.match(installOutput, /\btheme-template-sync\b/);
-    assert.match(installOutput, /\bweb-performance-lab\b/);
-
-    assert.match(installOutput, /\bshopify-custom-data-sync\b/);
+    assertProductSkills(installOutput, { installed: true });
 
     const lock = JSON.parse(await readFile(path.join(consumer, 'skills-lock.json'), 'utf8'));
+    assert.deepEqual(Object.keys(lock.skills).sort(), productSkills);
+    assert.equal(
+      (await verifyInstalledSkill({ projectRoot: consumer, skillName: 'locale-parity' })).status,
+      'MATCH',
+    );
+    const localeSkill = path.join(consumer, '.agents/skills/locale-parity');
+    const { stdout: localeResult } = await execFileAsync(process.execPath, [
+      path.join(localeSkill, 'scripts/check.mjs'),
+      '--source', path.join(localeSkill, 'assets/en.json'),
+      '--target', path.join(localeSkill, 'assets/es.json'),
+      '--json',
+    ], { cwd: caller });
+    assert.equal(JSON.parse(localeResult).status, 'MATCH');
+
     const customEntry = lock.skills['shopify-custom-data-sync'];
     assert.match(customEntry.computedHash, /^[a-f0-9]{64}$/);
     assert.equal((await verifyInstalledSkill({ projectRoot: consumer, skillName: 'shopify-custom-data-sync' })).status, 'MATCH');

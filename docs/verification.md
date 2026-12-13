@@ -11,6 +11,9 @@ The acceptance suite checks these boundaries:
 - `npx skills@1.5.21 add . --list` exposes the expected product Skills only;
 - a tracked Git archive copy-installs each Skill into a disposable consumer
   and verifies the installed folder hashes against the generated lock;
+- the installed locale checker compares the two bundled translations outside
+  the repository. Its tests cover scoped keys, placeholder counts, invalid
+  inputs, diagnostic limits and read-only behavior.
 - the installed custom data wrapper runs `--help`. A separate copied instance
   plans and inspects synthetic snapshot changes and rejects their execution;
 - the installed media wrapper runs `--help`, JSON `doctor`, `plan`, and

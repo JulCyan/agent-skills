@@ -31,6 +31,10 @@ pinned Skills CLI used by the acceptance suite.
 
 ## Product runtime dependencies
 
+`locale-parity` runs directly with Node.js 22.20 or newer using only built-in
+modules. No Go toolchain, package installation or account is needed to check
+local translations.
+
 `lark-cli` is required only for Lark/Feishu Sheet and Drive inputs. Local CSV,
 XLSX, JSON, zip, and directory inputs remain available without it.
 
