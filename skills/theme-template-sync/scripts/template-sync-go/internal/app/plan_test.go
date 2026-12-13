@@ -169,6 +169,18 @@ func TestCreatePlan_FailsClosedBeforeMutation(t *testing.T) {
 			},
 		},
 		{
+			name: "source order references missing section",
+			setup: func(remote *remoteFixture) {
+				remote.setDocument("101", `{"sections":{"hero":{"custom_css":["new"]}},"order":["hero","missing"]}`)
+			},
+		},
+		{
+			name: "later target order references missing section",
+			setup: func(remote *remoteFixture) {
+				remote.setDocument("202", `{"sections":{"hero":{"custom_css":["old"]}},"order":["missing"]}`)
+			},
+		},
+		{
 			name: "later target invalid JSON",
 			setup: func(remote *remoteFixture) {
 				remote.setDocument("202", `{"sections":`)
@@ -205,6 +217,9 @@ func TestCreatePlan_FailsClosedBeforeMutation(t *testing.T) {
 				t.Fatalf("status = %q, want FAILED", result.Status)
 			}
 			assertNoWrites(t, remote)
+			if _, err := os.Stat(filepath.Join(runtimeRoot, "plan.json")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("unexpected plan after failed preflight: %v", err)
+			}
 			manifest, loadErr := LoadManifest(filepath.Join(runtimeRoot, "manifest.json"))
 			if loadErr != nil {
 				t.Fatalf("LoadManifest(): %v", loadErr)

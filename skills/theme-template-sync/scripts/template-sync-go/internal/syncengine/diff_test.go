@@ -179,11 +179,15 @@ func TestCompare_ContainerTypeReplacementReportsRemovedContent(t *testing.T) {
 func TestCompare_RejectsInvalidDocument(t *testing.T) {
 	t.Parallel()
 
-	valid := mustDocument(t, `{"sections":{},"order":[]}`)
-	invalid := valid
+	const body = `{"sections":{"hero":{}},"order":["hero"]}`
+	valid := mustDocument(t, body)
+	invalid := mustDocument(t, body)
 	invalid.Root["order"] = "bad"
 	if _, err := Compare(invalid, valid); err == nil {
-		t.Fatal("Compare() error = nil")
+		t.Fatal("Compare() accepted an invalid target")
+	}
+	if _, err := Compare(valid, invalid); err == nil {
+		t.Fatal("Compare() accepted an invalid planned document")
 	}
 }
 

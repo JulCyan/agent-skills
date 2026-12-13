@@ -93,8 +93,17 @@ func (d Document) Validate() error {
 	if d.Root == nil {
 		return errors.New("template root is missing")
 	}
-	if _, ok := d.Root["sections"].(map[string]any); !ok {
+	sections, ok := d.Root["sections"].(map[string]any)
+	if !ok {
 		return errors.New("template sections must be an object")
+	}
+	if len(sections) == 0 {
+		return errors.New("template sections must contain at least one section")
+	}
+	for _, value := range sections {
+		if section, ok := value.(map[string]any); !ok || section == nil {
+			return errors.New("each template section must be an object")
+		}
 	}
 	order, ok := d.Root["order"].([]any)
 	if !ok {
@@ -112,6 +121,9 @@ func (d Document) Validate() error {
 		}
 		if _, duplicate := seen[key]; duplicate {
 			return fmt.Errorf("template order contains duplicate section %q", key)
+		}
+		if _, exists := sections[key]; !exists {
+			return fmt.Errorf("template order[%d] references a missing section", index)
 		}
 		seen[key] = struct{}{}
 	}

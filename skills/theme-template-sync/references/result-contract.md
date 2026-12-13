@@ -60,6 +60,11 @@ targets/<index>/failure.json    # 该 target 失败时
 after 与 failure 证据。canonical hash 忽略前导 Shopify comment、空白与 object key 顺序，
 不忽略数组、order、未知字段或值差异。
 
+模板的 `sections` 至少要有一个条目，每项都应是对象。看到 `order[1] references a missing section`
+时，检查顺序列表中第 2 个键是否在同一模板的 `sections` 中定义，索引从 0 开始。
+已定义但未列入顺序的 Section 仍可在 Section 模式下按原有规则补入。修复输入后重新规划，
+不要编辑原计划或跳过预览。
+
 plan 会校验 canonical template key、source/target content hash、重算 diff、target index/status
 和 overall status；manifest 具有自身 SHA，并与 plan path/SHA、run ID、template、scope、
 allow-remove、target 顺序/identity/hash/status 和 preview binding 全量绑定。任何不一致都在

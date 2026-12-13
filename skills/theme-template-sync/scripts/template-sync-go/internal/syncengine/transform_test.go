@@ -250,8 +250,8 @@ func TestTransform_CustomCSSRejectsMissingAndWrongTypes(t *testing.T) {
 		field  string
 	}{
 		{name: "field not allowed", source: valid, target: valid, field: "settings"},
-		{name: "source section missing", source: `{"sections":{},"order":[]}`, target: valid, field: "custom_css"},
-		{name: "target section missing", source: valid, target: `{"sections":{},"order":[]}`, field: "custom_css"},
+		{name: "source section missing", source: `{"sections":{"other":{}},"order":["other"]}`, target: valid, field: "custom_css"},
+		{name: "target section missing", source: valid, target: `{"sections":{"other":{}},"order":["other"]}`, field: "custom_css"},
 		{name: "source field missing", source: `{"sections":{"hero":{}},"order":["hero"]}`, target: valid, field: "custom_css"},
 		{name: "target field missing", source: valid, target: `{"sections":{"hero":{}},"order":["hero"]}`, field: "custom_css"},
 		{name: "source null", source: `{"sections":{"hero":{"custom_css":null}},"order":["hero"]}`, target: valid, field: "custom_css"},
