@@ -66,7 +66,7 @@ description: Use when an agent must plan, preview, execute, supervise, inspect, 
 只有用户明确选择 Sheet/Drive 输入时才调用相应 adapter，并先根据 `doctor` capability 确认可用。
 
 2. 检查 `plan.json`、`desired.json`、resource SHA 与 action scope。`plan.summary.errors` 仅表示规划错误。
-3. 固定命令模型为 `plan -> apply --plan <plan-path> -> apply --plan <plan-path> --execute`。先 preview：
+3. 固定命令模型为 `plan -> apply --plan <plan-path> -> apply --plan <plan-path> --execute`。预览时省略 `--execute`。脚本需要显式关闭时写成 `--execute=false`，不要把 `false` 写成独立参数。先运行预览。
 
 ```bash
 <skill-dir>/scripts/shopify-media-sync.sh apply --plan <plan-path> --format json

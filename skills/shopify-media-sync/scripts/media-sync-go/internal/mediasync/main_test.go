@@ -77,6 +77,52 @@ func TestDesiredFromCSVNormalizesMinimalOpsSheet(t *testing.T) {
 	}
 }
 
+func TestParseCommandRejectsUnconsumedArguments(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name string
+		args []string
+	}{
+		{"separate false", []string{"apply", "--plan", "plan.json", "--execute", "false"}},
+		{"separate true", []string{"apply", "--plan", "plan.json", "--execute", "true"}},
+		{"truncated scope", []string{"plan", "--input", "media.csv", "extra-value", "--stores", "store-demo"}},
+		{"after terminator", []string{"apply", "--plan", "plan.json", "--execute", "--", "extra-value"}},
+		{"global JSON", []string{"--json", "inspect", "--plan", "plan.json", "extra-value"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			opts, err := parseCommand(normalizeCommandArgs(tt.args))
+			if err == nil {
+				t.Fatalf("unconsumed argument accepted with execute=%t, stores=%q", opts.execute, opts.stores)
+			}
+			if strings.Contains(err.Error(), "extra-value") {
+				t.Fatal("diagnostic exposed an unconsumed value")
+			}
+		})
+	}
+}
+
+func TestParseCommandExecuteFlag(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name  string
+		flags []string
+		want  bool
+	}{
+		{"preview", nil, false},
+		{"explicit preview", []string{"--execute=false"}, false},
+		{"execute", []string{"--execute"}, true},
+		{"explicit execute", []string{"--execute=true"}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append([]string{"apply", "--plan", "folder with spaces/plan.json"}, tt.flags...)
+			opts, err := parseCommand(args)
+			if err != nil || opts.execute != tt.want || opts.planPath != args[2] {
+				t.Fatalf("execute=%t, plan=%q, err=%v", opts.execute, opts.planPath, err)
+			}
+		})
+	}
+}
+
 func TestParseCommandUsesBatchSafeDefaultTimeout(t *testing.T) {
 	opts, err := parseCommand([]string{"upload", "--plan", "plan.json"})
 	if err != nil {
