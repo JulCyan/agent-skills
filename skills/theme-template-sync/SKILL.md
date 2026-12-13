@@ -1,6 +1,6 @@
 ---
 name: theme-template-sync
-description: Use when an agent must plan, preview, execute, or explain scoped synchronization of Shopify JSON templates between explicit stores and themes; not for theme code deployment, Publish, or Live-theme writes.
+description: Use to compare two local Shopify JSON templates offline or to plan, preview, execute, or explain scoped template synchronization between explicit stores and themes. Covers whole templates, single sections and custom_css. Excludes theme code deployment, Publish and Live-theme writes.
 ---
 
 # Theme Template Sync
@@ -10,7 +10,7 @@ description: Use when an agent must plan, preview, execute, or explain scoped sy
 `sections.<sectionKey>.custom_css`。Git 跟踪代码、Liquid、theme deploy、Publish 与 Live
 操作不属于这条同步链路。
 
-需要构造命令或解释 flags 时读取 [cli-contract.md](references/cli-contract.md)；判断终态、
+本地文件使用下方的 `compare`，需要构造远端命令时读取 [cli-contract.md](references/cli-contract.md)。判断终态、
 失败与恢复动作时读取 [result-contract.md](references/result-contract.md)。
 
 ## 首次使用
@@ -23,9 +23,35 @@ description: Use when an agent must plan, preview, execute, or explain scoped sy
 `page.example` 中 `banner` Section 的 `custom_css`”还缺两端身份。
 真实 `plan` 会通过已登录的 Shopify CLI 读取主题，先确认读权限和范围。
 
+## 离线比较两份模板
+
+如果只想知道从来源复制一项内容会怎样影响目标，使用 `compare`。它只读取两份本地文件，
+不调用 Shopify，不改写模板，不生成计划或预览绑定。先用随附的[来源](assets/source.json)
+和[目标](assets/target.json)试一次。以下命令假设在复制安装后的项目根目录运行。
+
+```sh
+skill="$PWD/.agents/skills/theme-template-sync"
+"$skill/scripts/theme-template-sync.sh" compare \
+  --source-file "$skill/assets/source.json" --target-file "$skill/assets/target.json" \
+  --mode field --section banner --field custom_css
+```
+
+保持两个文件参数不变，切换最后一行即可比较三种范围。
+
+| 范围参数 | 预计对目标的影响 |
+| --- | --- |
+| `--mode field --section banner --field custom_css` | 只改 `sections.banner.custom_css[0]`，保留标题和说明 |
+| `--mode section --section banner` | 同时改样式与标题，保留说明 |
+| `--mode template`（默认） | 还会移除 `sections.note` 并改变顺序，`has_removal` 为 true |
+
+使用自己的模板时，明确指定两个不同的普通 `.json` 或 `.jsonc` 文件。每份最多 4 MiB，
+使用 UTF-8，可含开头的注释。相对路径从调用目录解析，避免符号链接和敏感文件。
+成功时读取 [compare 结果](references/result-contract.md#compare)，只报告所选范围。
+如需操作真实主题，另行确认来源、目标和权限，再从 `plan` 开始。
+
 ## 权限与安全边界
 
-- 默认只运行 `plan` 或 `apply` preview；没有用户对当前 plan SHA、source、targets、scope
+- 远端同步默认只运行 `plan` 或 `apply` preview。没有用户对当前 plan SHA、source、targets、scope
   和 removal 决策的明确写入授权，不得加 `--execute`。
 - source store/theme 与每个 target store/theme 必须显式提供。不得猜测默认 theme、最近
   theme、golden store 或全部店铺。
@@ -39,7 +65,7 @@ description: Use when an agent must plan, preview, execute, or explain scoped sy
 - 不读取 `.env`、token、cookie 或凭据文件。Shopify 访问只使用调用环境已有的 Shopify
   CLI 登录；缺少登录或 CLI 时报告实际阻断。
 
-## 标准流程
+## 远端同步流程
 
 1. 确认通用 template key、三种 scope 之一、明确 source，以及有序 targets。字段模式只
    能选择 `custom_css`。

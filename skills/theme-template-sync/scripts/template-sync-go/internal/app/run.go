@@ -58,6 +58,8 @@ func Run(
 		}
 		result, err := Apply(ctx, options, deps)
 		return renderResult(stdout, stderr, result, err)
+	case "compare":
+		return runCompare(args[1:], stdout, stderr, deps.CallerCWD)
 	default:
 		return renderFailure(
 			stdout,
@@ -143,6 +145,7 @@ func exitCodeForResult(result Result) int {
 const helpText = `theme-template-sync safely synchronizes Shopify JSON templates.
 
 Usage:
+  theme-template-sync compare --source-file FILE --target-file FILE [flags] (offline)
   theme-template-sync plan [flags]
   theme-template-sync apply --plan <path> [--execute]
 `

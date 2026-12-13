@@ -1,0 +1,10 @@
+{
+  "sections": {
+    "banner": {
+      "type": "image-banner",
+      "settings": { "heading": "New arrivals" },
+      "custom_css": [".banner { color: navy; }"]
+    }
+  },
+  "order": ["banner"]
+}

@@ -87,6 +87,10 @@ Metaobjects use a pre-write check and readback without atomic CAS.
 
 ### `theme-template-sync`
 
+Try the [offline comparison](skills/theme-template-sync/SKILL.md) with the two
+bundled templates. Use `compare --help` to check the scope flags. Comparing
+local files leaves both templates untouched and creates no executable plan.
+
 `theme-template-sync` uses an explicit trusted `THEME_TEMPLATE_SYNC_BINARY`
 when configured; otherwise its POSIX launcher builds the bundled Go module with
 the local toolchain. It never downloads an executor. Real remote operations
