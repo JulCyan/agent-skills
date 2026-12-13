@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { linkSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -130,6 +130,39 @@ test('block ambiguous, invalid or unreadable inputs without printing raw content
     [...base, '--scope', '/x', '--scope', '/y'], [...base, '--execute'], [...base, '--help']]) {
     assert.equal(JSON.parse(run(2, '--json', ...args)).status, 'BLOCKED');
   }
+});
+
+test('reject restricted names before looking up a source or another target', (t) => {
+  const { run, check } = setup(t, { title: 'Book' }, { other: 'Libro' });
+  // No such files exist. Checking file metadata first would return UNREADABLE.
+  for (const name of ['credentials.json', '.env.local.json', 'ＣoOkIeS.json', 'access_token.json',
+    'app.private-key.json', 'auth.json', '.auth/user.json', '.ssh/en.json', 'SECRETS/en.json',
+    '.runtime/locales/es.json']) {
+    const result = JSON.parse(run(2, '--json', '--source', name, '--target', 'one.json'));
+    assert.deepEqual(result, { status: 'BLOCKED', reason: 'RESTRICTED_PATH', file: 'source' });
+  }
+  assert.deepEqual(check(2, '--target', 'token.json'), {
+    status: 'BLOCKED', reason: 'RESTRICTED_PATH', file: 'target[2]',
+  });
+});
+
+test('check both sides of directory links and keep ordinary translation paths usable', (t) => {
+  const { cwd, run, write } = setup(t);
+  for (const dir of ['.runtime', 'secretary']) {
+    mkdirSync(path.join(cwd, dir));
+    write(dir + '/es.json', { title: 'Libro' });
+  }
+  symlinkSync('.runtime', path.join(cwd, 'locales'), 'dir');
+  symlinkSync('secretary', path.join(cwd, 'secrets'), 'dir');
+  symlinkSync('secretary', path.join(cwd, 'translations'), 'dir');
+  const args = ['--source', 'base text.json', '--target'];
+  for (const name of ['locales/es.json', 'locales/absent.json', 'secrets/es.json']) {
+    assert.equal(run(2, ...args, name), 'BLOCKED RESTRICTED_PATH target[1]\n');
+  }
+  assert.match(run(0, ...args, 'translations/es.json'), /^MATCH /);
+  mkdirSync(path.join(cwd, 'auth'));
+  write('auth/es.json', { title: 'Acceder' });
+  assert.match(run(0, ...args, 'auth/es.json'), /^MATCH /);
 });
 
 test('reject empty or unsupported source structures and bound the report size', (t) => {

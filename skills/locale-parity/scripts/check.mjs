@@ -1,9 +1,11 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const help = [
   'Usage: node check.mjs --source base.json --target other.json [--target more.json] [--scope /key] [--json]',
   'Check local JSON translation keys, text and {{name}} counts. Paths resolve from the caller.',
+  'Use translation files only. Known credential and runtime paths are blocked before opening.',
   'Use a JSON Pointer to limit the check. Targets are numbered from 1 in argument order.',
   'Exit 0 MATCH, 1 DIFFERENCES, 2 BLOCKED. No files are changed.',
 ].join('\n');
@@ -59,13 +61,26 @@ function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function restricted(filename) {
+  return filename.normalize('NFKC').toLowerCase().split(/[/\\]/u).some(name =>
+    name.startsWith('.env') ||
+    ['.ssh', '.aws', '.auth', 'auth.json', '.auth.json', '.runtime', '.agent-runtime', '.superpowers'].includes(name) ||
+    /^\.?(?:cookies?|(?:(?:access|refresh|id|auth)[-_]?)?tokens?)(?:\.json)?$/.test(name) ||
+    /(?:^|[._ -])(?:credentials?|secrets?|private[-_ ]?key)(?:[._ -]|$)/.test(name)
+  );
+}
+
 function load(filename, file, seen) {
   if (!filename.endsWith('.json')) throw new Blocked('JSON_FILE_REQUIRED', file);
+  if (restricted(filename)) throw new Blocked('RESTRICTED_PATH', file);
   let bytes;
   let fd;
   try {
-    if (!lstatSync(filename).isFile()) throw new Blocked('NOT_FILE', file);
-    fd = openSync(filename, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    // Resolve only the parent. The final component must still pass the no-link checks.
+    const input = join(realpathSync.native(dirname(filename)), basename(filename));
+    if (restricted(input)) throw new Blocked('RESTRICTED_PATH', file);
+    if (!lstatSync(input).isFile()) throw new Blocked('NOT_FILE', file);
+    fd = openSync(input, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const stats = fstatSync(fd, { bigint: true });
     if (!stats.isFile()) throw new Blocked('NOT_FILE', file);
     if (stats.size > 4n * 1024n * 1024n) throw new Blocked('TOO_LARGE', file);

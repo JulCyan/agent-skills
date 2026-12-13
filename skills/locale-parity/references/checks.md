@@ -6,6 +6,13 @@
 `.json` 文件，最大 4 MiB、最多嵌套 128 层。使用 UTF-8，可带 BOM 和一段
 起始 `/* … */` 注释。根必须是对象，同一对象内不能有重复键。
 
+检查器会在打开每个输入前核对指定路径和解析父目录链接后的路径。
+常见凭据文件名（如 `credentials.json`、`cookies.json`、`access_token.json`）、
+以 `.env` 开头的名称以及 `secrets`、`.ssh`、`.runtime` 等目录会触发阻塞。
+例如 `auth/es.json` 可以用于登录页文案，`auth.json` 和 `.auth/` 则受限。
+名称检查忽略大小写并使用 Unicode NFKC 归一化。普通目录链接可以使用。
+路径检查无法发现改名、硬链接或普通文件中混入的敏感内容。
+
 `--scope` 接受一个非空 JSON Pointer。路径 `/library/notice` 选中嵌套文案，
 `/library.notice` 选中字面键。把键内的 `~` 写为 `~0`，把 `/` 写为 `~1`。
 文件语法和重复键总是全量检查，内容只比较选中的节点及其子树。
@@ -33,6 +40,8 @@
   单独运行 `node "$CHECK" --help` 查看用法。
 - `JSON_FILE_REQUIRED`、`NOT_FILE`、`UNREADABLE` 或 `DUPLICATE_FILE` 时核对扩展名、
   读取权限和实际文件，避免文件链接和重复输入。
+- `RESTRICTED_PATH` 时根据 `source` 或 `target[n]` 核对对应参数及目录链接。
+  不打开可疑文件。重新选择确认过的文案文件后再检查全部目标。
 - `INVALID_UTF8`、`INVALID_JSON`、`DUPLICATE_KEY` 或 `ROOT_OBJECT` 时先用本地编辑器检查文件。
 - `TOO_LARGE` 或 `TOO_DEEP` 时改用较小且独立的文案文件。范围参数不会绕过文件限制。
 - `INTERNAL_ERROR` 时用随附样例复查运行环境。反馈问题时只提供可公开的合成复现。
