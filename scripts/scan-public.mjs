@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
+import { isLocalRunPath, isSensitivePath } from './restricted-path.mjs';
+
 const execFileAsync = promisify(execFile);
 
 const credentialPatterns = [
@@ -81,17 +83,6 @@ function containsPattern(body, patterns) {
     pattern.lastIndex = 0;
     return pattern.test(body);
   });
-}
-
-function isSensitiveFilename(relativePath) {
-  const base = path.basename(relativePath).toLowerCase();
-  if (base.startsWith('.env') && base !== '.env.example') {
-    return true;
-  }
-  if (/^(?:id_(?:rsa|ed25519|ecdsa|dsa)|\.netrc|\.npmrc)$|\.(?:pem|p12|pfx|key)$/i.test(base)) {
-    return true;
-  }
-  return /(?:^|[._-])(?:credentials?|secrets?|private[-_]?key)(?:[._-]|$)/i.test(base);
 }
 
 function looksBinary(buffer) {
@@ -186,10 +177,10 @@ function blockedPath(relativePath, policy, forbiddenTokens, findings) {
   const candidate = relativePath.split(path.sep).join('/').normalize('NFKC');
   const matches = [];
   scanBody('<redacted>', candidate, policy, forbiddenTokens, matches);
-  if (isSensitiveFilename(candidate)) {
+  if (isSensitivePath(candidate)) {
     addFinding(matches, '<redacted>', 'forbidden-sensitive-file');
   }
-  if (/(?:^|\/)\.(?:runtime|codex|superpowers)\//i.test(candidate)) {
+  if (isLocalRunPath(candidate)) {
     addFinding(matches, '<redacted>', 'internal-evidence-path');
   }
   for (const match of matches) {

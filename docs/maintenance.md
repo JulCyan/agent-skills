@@ -27,6 +27,13 @@ Version 2 normalizes CRLF in files without a NUL byte. It ignores
 line endings and ignores `.git` and `node_modules` directories. The checker
 does not try a different algorithm after a mismatch.
 
+If the reason is `installed-copy-restricted`, the checker stopped before
+reading the files in the copy. Look for local runtime directories, environment
+files, credentials, private keys or cookie exports in the installed tree.
+Keep local data separate and verify a fresh copy in a clean project.
+The public scan also checks parent directory names. These name checks cannot
+identify every file containing private data.
+
 Fixes are made here,
 validated from a fresh tracked snapshot, and then installed into consumers at
 an explicit reviewed ref. Installed copies are not edited as a substitute for

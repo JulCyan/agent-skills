@@ -5,6 +5,10 @@ import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isLocalRunPath, isSensitivePath } from './restricted-path.mjs';
+
+class RestrictedCopyError extends Error {}
+
 const ignoredDirectories = {
   1: new Set(['.git', 'node_modules']),
   2: new Set(['.git', '__pycache__', '__pypackages__']),
@@ -14,6 +18,10 @@ async function collectFiles(base, current, version, files) {
   for (const entry of await readdir(current, { withFileTypes: true })) {
     if (entry.isSymbolicLink()) throw new Error('unexpected link in copied Skill');
     if (version === 2 && entry.name === 'metadata.json') continue;
+    if (isSensitivePath(entry.name) || isLocalRunPath(entry.name)) {
+      // Skipping this entry could yield MATCH for an incomplete copy.
+      throw new RestrictedCopyError('restricted entry in copied Skill');
+    }
 
     const absolute = path.join(current, entry.name);
     if (entry.isDirectory()) {
@@ -115,6 +123,9 @@ export async function verifyInstalledSkill({ projectRoot, skillName }) {
     }
     actualHash = await computeSkillFolderHash(dir, lock.version);
   } catch (error) {
+    if (error instanceof RestrictedCopyError) {
+      return needsSetup(skillName, 'installed-copy-restricted');
+    }
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
       return needsSetup(skillName, 'installed-copy-missing');
     }
