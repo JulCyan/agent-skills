@@ -1,5 +1,18 @@
 # Result and Evidence Contract
 
+## Compare
+
+`compare` 成功时输出 `command=compare`、`local_only=true` 和所选 `scope`。
+`MATCH` 表示此范围不会改变目标，`DIFFERENCES` 表示存在变化，两者退出码均为 0。
+`added_paths`、`removed_paths`、`changed_paths` 列出对目标的影响，`order_changed`
+单独表示渲染顺序是否变化。移除顺序中的条目也会使 `has_removal` 为 true。
+路径只用来辅助定位，不作为写入参数。路径中的键名可能包含私有信息，共享前先检查。
+
+参数错误、无法读取、模板无效或无法变换时返回 `FAILED`，退出码为 2。
+核对来源与目标、模板格式、Section 键和字段类型。不要因本地比较失败而自动读取店铺。
+
+## Plan and apply
+
 stdout 每次只输出一个 JSON result；diagnostic 写 stderr。exit code：
 
 - `0`：`NO_OP`、`PLANNED` 或 `APPLIED`；

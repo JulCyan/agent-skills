@@ -251,6 +251,22 @@ test(
       'scripts',
       'theme-template-sync.sh',
     );
+    const samples = path.resolve(path.dirname(templateWrapper), '..', 'assets');
+    const { stdout: comparison } = await execFileAsync(templateWrapper, [
+      'compare', '--source-file', path.relative(caller, path.join(samples, 'source.json')),
+      '--target-file', path.join(samples, 'target.json'),
+      '--mode', 'field', '--section', 'banner', '--field', 'custom_css',
+    ], { cwd: caller, env: runtimeEnvironment });
+    const diff = JSON.parse(comparison);
+    assert.equal(diff.status, 'DIFFERENCES');
+    assert.equal(diff.local_only, true);
+    assert.deepEqual(diff.changed_paths, ['sections.banner.custom_css[0]']);
+    assert.equal(diff.has_removal, false);
+    assert.equal(await doesNotExist(path.join(caller, '.runtime', 'theme-template-sync')), true);
+    assert.equal(
+      (await verifyInstalledSkill({ projectRoot: consumer, skillName: 'theme-template-sync' })).status,
+      'MATCH',
+    );
     const { stdout: templateHelp } = await execFileAsync(templateWrapper, ['--help'], {
       cwd: caller,
       env: runtimeEnvironment,

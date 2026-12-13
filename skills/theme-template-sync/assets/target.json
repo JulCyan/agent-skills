@@ -1,0 +1,14 @@
+{
+  "sections": {
+    "banner": {
+      "type": "image-banner",
+      "settings": { "heading": "Featured books" },
+      "custom_css": [".banner { color: teal; }"]
+    },
+    "note": {
+      "type": "rich-text",
+      "settings": { "text": "Open daily" }
+    }
+  },
+  "order": ["banner", "note"]
+}
