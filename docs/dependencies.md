@@ -4,6 +4,8 @@
 
 - Node.js 22.20 or newer for full repository validation
 - Go 1.25.1 or newer, as declared by the bundled Go modules
+- Git with `--no-lazy-fetch` and SHA-256 repository support for the
+  [Git delivery review tests](git-delivery-review.md)
 - `npx skills@1.5.21` for reproducible discovery and copy-install checks
 - `@fission-ai/openspec@1.7.0` for strict OpenSpec validation
 

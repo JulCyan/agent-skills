@@ -141,3 +141,7 @@ installable products.
 See [publication status](PUBLICATION_STATUS.md),
 [installation verification](docs/verification.md), and
 [maintenance rules](docs/maintenance.md).
+
+Use the [Git delivery review guide](docs/git-delivery-review.md) to compare
+a reviewed change with a target commit after a rebase, squash or later edits.
+The standalone example checks local Git history and tracked paths offline.
